@@ -151,7 +151,7 @@ class ReliableFifoTransport:
         try:
             self.socket.sendto(json.dumps(ack).encode(), self.addresses[sender])
         except OSError:
-            pass  
+            pass
         self.stats["received"] += 1
         if seq < self.expected[sender] or seq in self.buffers[sender]:
             self.stats["duplicates"] += 1
@@ -176,6 +176,6 @@ class ReliableFifoTransport:
                 try:
                     self.socket.sendto(pending.packet, self.addresses[dest])
                 except OSError:
-                    pass 
+                    pass
                 pending.last_sent = now
                 self.stats["sent"] += 1
