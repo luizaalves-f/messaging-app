@@ -86,11 +86,13 @@ class ReliableFifoTransport:
                 if type(loss) not in (int, float) or not 0 <= loss <= 0.8:
                     raise ValueError("Perda deve estar entre 0 e 0.8.")
             if delays is not None:
-                if not isinstance(delays, dict) or any(
-                    dest not in self.addresses or type(ms) not in (int, float)
-                    or not 0 <= ms <= 10000 for dest, ms in delays.items()
-                ):
-                    raise ValueError("Atrasos devem mapear participantes para 0..10000 ms.")
+                if not isinstance(delays, dict):
+                    raise ValueError("Atrasos devem ser um objeto {participante: ms}.")
+                for dest, ms in delays.items():
+                    if dest not in self.addresses:
+                        raise ValueError(f"Participante desconhecido nos atrasos: {dest}.")
+                    if type(ms) not in (int, float) or not 0 <= ms <= 10000:
+                        raise ValueError("Atrasos devem estar entre 0 e 10000 ms.")
             if loss is not None:
                 self.loss = float(loss)
             if delays is not None:
@@ -127,26 +129,42 @@ class ReliableFifoTransport:
             if not self.closed.is_set():
                 self.error = str(exc)
 
-    def _receive(self, raw):
+    def _parse(self, raw):
+        """Returns the packet as a dict, or None if it is malformed or not for this peer."""
+        if len(raw) > MAX_PACKET:
+            return None
         try:
             msg = json.loads(raw)
-            if not isinstance(msg, dict) or len(raw) > MAX_PACKET:
-                raise ValueError
-            sender, seq = msg["sender"], msg["seq"]
-            if (msg["epoch"] != self.config.epoch or msg["destination"] != self.peer_id
-                    or sender not in self.addresses
-                    or type(seq) is not int or seq < 0):
-                raise ValueError
-            if msg["kind"] == "ACK":
-                self.pending.pop((sender, seq), None)
-                self.stats["acks_received"] += 1
-                return
-            if msg["kind"] != "DATA" or not isinstance(msg["payload"], dict):
-                raise ValueError
-        except (ValueError, KeyError, TypeError, UnicodeDecodeError, RecursionError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
+            return None
+        if not isinstance(msg, dict):
+            return None
+        # Packets from another session or addressed to another peer are discarded.
+        if msg.get("epoch") != self.config.epoch or msg.get("destination") != self.peer_id:
+            return None
+        sender = msg.get("sender")
+        if not isinstance(sender, str) or sender not in self.addresses:
+            return None
+        seq = msg.get("seq")
+        if type(seq) is not int or seq < 0:
+            return None
+        if msg.get("kind") == "ACK":
+            return msg
+        if msg.get("kind") == "DATA" and isinstance(msg.get("payload"), dict):
+            return msg
+        return None
+
+    def _receive(self, raw):
+        msg = self._parse(raw)
+        if msg is None:
             self.stats["invalid"] += 1
             return
-        ack = {"kind": "ACK", "epoch": self.config.epoch, "sender": self.peer_id,
+        sender, seq = msg["sender"], msg["seq"]
+        if msg["kind"] == "ACK":
+            self.pending.pop((sender, seq), None)
+            self.stats["acks_received"] += 1
+            return
+        ack ={"kind": "ACK", "epoch": self.config.epoch, "sender": self.peer_id,
                "destination": sender, "seq": seq}
         try:
             self.socket.sendto(json.dumps(ack).encode(), self.addresses[sender])

@@ -5,6 +5,8 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+ID_PATTERN = r"[a-z][a-z0-9_-]{0,39}"
+
 
 @dataclass(frozen=True)
 class Member:
@@ -30,21 +32,32 @@ class Config:
             raise ValueError("A sessão precisa de um epoch não vazio.")
         if not 2 <= len(self.members) <= 10:
             raise ValueError("Configure de 2 a 10 participantes.")
-        if not 0 <= self.loss <= 0.8 or not 0.02 <= self.rto <= 5:
-            raise ValueError("Perda deve estar entre 0 e 0.8; RTO entre 0.02 e 5 s.")
+        if not 0 <= self.loss <= 0.8:
+            raise ValueError("Perda deve estar entre 0 e 0.8.")
+        if not 0.02 <= self.rto <= 5:
+            raise ValueError("RTO deve estar entre 0.02 e 5 s.")
+
         ids = [m.id for m in self.members]
-        if any(
-            not isinstance(i, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", i) for i in ids
-        ) or len(set(ids)) != len(ids):
-            raise ValueError("IDs devem ser únicos: letra minúscula seguida de letras, números, '_' ou '-' (até 40).")
-        addresses = [(m.host, m.udp_port) for m in self.members]
-        http = [(m.host, m.http_port) for m in self.members]
-        if len(set(addresses)) != len(addresses) or len(set(http)) != len(http):
-            raise ValueError("Cada participante precisa de endereços UDP e HTTP distintos.")
+        for peer_id in ids:
+            if not isinstance(peer_id, str) or not re.fullmatch(ID_PATTERN, peer_id):
+                raise ValueError(f"ID inválido: {peer_id!r}. Use letra minúscula seguida de "
+                                 "letras, números, '_' ou '-' (até 40 caracteres).")
+        if len(set(ids)) != len(ids):
+            raise ValueError("IDs dos participantes devem ser únicos.")
+
+        udp_addresses = [(m.host, m.udp_port) for m in self.members]
+        if len(set(udp_addresses)) != len(udp_addresses):
+            raise ValueError("Cada participante precisa de um endereço UDP distinto.")
+        http_addresses = [(m.host, m.http_port) for m in self.members]
+        if len(set(http_addresses)) != len(http_addresses):
+            raise ValueError("Cada participante precisa de um endereço HTTP distinto.")
+
         for m in self.members:
-            if not m.host or not m.name or any(type(p) is not int or not 1 <= p <= 65535
-                                             for p in (m.udp_port, m.http_port)):
-                raise ValueError("Endereço, nome ou porta inválidos.")
+            if not m.host or not m.name:
+                raise ValueError(f"Participante {m.id} precisa de nome e endereço.")
+            for port in (m.udp_port, m.http_port):
+                if type(port) is not int or not 1 <= port <= 65535:
+                    raise ValueError(f"Porta inválida para {m.id}: {port!r}.")
 
     @property
     def sequencer(self):
