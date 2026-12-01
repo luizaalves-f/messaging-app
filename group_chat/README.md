@@ -69,6 +69,22 @@ Em FIFO, a mensagem de Ana e a de Bruno pertencem a fluxos diferentes. Preservar
 
 Os atrasos artificiais valem para cada novo DATA na rota configurada; retransmissões só começam após sua primeira liberação. Eles não são uma pausa na interface. Ao concluir um cenário com sucesso, os atrasos são removidos; a perda continua ativa. Com perda aleatória, o tempo de conclusão varia e a ordem relativa dos pedidos concorrentes pode mudar; o modo total continua exigindo acordo, sem prometer que um determinado autor será sempre o primeiro. Para reproduzir exatamente as divergências FIFO dos roteiros, use 0% de perda.
 
+## Melhorias em relação à parte 1
+
+A parte 2 parte do multicast confiável FIFO de [`reliable_multicast/`](../reliable_multicast/), que continua preservado para a entrega da parte 1. O protocolo é o mesmo (ACK por destino, retransmissão por timeout e buffer de mensagens adiantadas), mas foi reorganizado para servir a uma aplicação.
+
+| Aspecto | Parte 1 (`reliable_multicast/`) | Parte 2 (`group_chat/`) |
+| --- | --- | --- |
+| Significado das mensagens | Números `0..nMsgs-1`, sem significado | Comandos `send`, `edit` e `delete` sobre uma conversa replicada |
+| Ordenação | Somente FIFO por remetente | FIFO ou ordem total com sequenciador, escolhida por sessão |
+| Serialização | `pickle`, que executa código ao desserializar dados recebidos da rede | JSON, com validação de cada campo recebido |
+| Grupo e endereços | IP público obtido de um serviço externo, registro no `GroupMngr` e endereços fixos em `constMP.py` | Arquivo de configuração com endereços e portas; vários peers na mesma máquina |
+| Ciclo de vida | Experimento finito: handshake, envio de `nMsgs` mensagens e fim | Processo contínuo, com encerramento explícito |
+| Verificação | `comparisonServer` compara os logs ao fim da rodada | Cada réplica calcula um hash do próprio estado; o painel compara as réplicas durante a execução |
+| Simulação de rede | `LOSS_RATE` fixo em `constMP.py` | Perda ajustável em tempo de execução e atraso por rota |
+| Organização do código | `peerCommunicator.py` mistura registro, rede, experimento e log em código de módulo | Camadas separadas: transporte, modelo, nó e HTTP |
+| Testes | Nenhum | Testes automatizados de modelo, rede e integração |
+
 ## Arquitetura
 
 ```text
@@ -108,7 +124,7 @@ O fluxo FIFO é identificado por **sessão + remetente + destino**. Cada destina
 
 O receptor confirma inclusive duplicatas. Mensagens adiantadas são confirmadas ao entrar no buffer, mas só chegam à aplicação depois das anteriores. ACK significa **recebimento em memória**, não execução da aplicação nem persistência em disco.
 
-A implementação original de `reliable_multicast/` permanece preservada para a entrega da parte 1. A nova camada evolui seu protocolo para uma aplicação contínua: substitui `pickle` por JSON, entrega o payload em uma fila, aceita endereços/portas configuráveis, expõe métricas e oferece encerramento explícito. Em vez da barreira de handshake do experimento finito, o lançador espera a saúde dos peers antes de expor a sessão; envios para peers ainda indisponíveis continuam pendentes e são retransmitidos.
+As diferenças em relação à implementação da parte 1 estão em [Melhorias em relação à parte 1](#melhorias-em-relação-à-parte-1). Em vez da barreira de handshake do experimento finito, o lançador espera a saúde dos peers antes de expor a sessão; envios para peers ainda indisponíveis continuam pendentes e são retransmitidos.
 
 ### Modo FIFO
 
