@@ -179,7 +179,3 @@ class ReliableFifoTransport:
                     pass 
                 pending.last_sent = now
                 self.stats["sent"] += 1
-                    self.stats["retransmitted"] += 1
-                self.socket.sendto(pending.packet, self.addresses[dest])
-                pending.last_sent = now
-                self.stats["sent"] += 1
