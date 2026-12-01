@@ -1,3 +1,5 @@
+import threading
+import time
 import unittest
 
 from group_chat.dashboard import Runtime
@@ -43,3 +45,25 @@ class DashboardIntegrationTests(unittest.TestCase):
         self.assertEqual(request_json(url, command), request_json(url, command))
         wait_for(lambda: runtime.snapshot()["comparison"]["status"] == "synchronized")
         self.assertTrue(all(len(s["events"]) == 1 for s in runtime.snapshot()["states"]))
+
+    def test_snapshot_does_not_wait_for_lock_held_by_slow_operation(self):
+        runtime = Runtime(config())
+        self.addCleanup(runtime.close)
+        runtime.start()
+        # Simulates a reset or demo holding the lock in another thread.
+        holding, release = threading.Event(), threading.Event()
+
+        def hold_lock():
+            with runtime.lock:
+                holding.set()
+                release.wait(10)
+
+        holder = threading.Thread(target=hold_lock)
+        holder.start()
+        self.addCleanup(holder.join)
+        self.addCleanup(release.set)
+        holding.wait(5)
+        started = time.monotonic()
+        state = runtime.snapshot()
+        self.assertLess(time.monotonic() - started, 3)
+        self.assertEqual(state["comparison"]["status"], "empty")

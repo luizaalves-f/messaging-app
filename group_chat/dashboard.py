@@ -99,17 +99,23 @@ class Runtime:
             self.config = dataclasses.replace(self.config, loss=float(loss))
 
     def snapshot(self):
-        with self.lock:
-            def read(member):
-                try:
-                    return request_json(self.url(member.id, "/state"), timeout=0.8)
-                except (ConnectionError, ValueError) as exc:
-                    return {"id": member.id, "name": member.name, "unavailable": str(exc)}
-            with ThreadPoolExecutor(max_workers=len(self.config.members)) as executor:
-                states = list(executor.map(read, self.config.members))
-            return {"config": self.config.to_dict(), "managed": self.managed,
-                    "states": states, "comparison": compare_replicas(states),
-                    "demo": {"running": self.demo_running, "note": self.demo_note}}
+        # Read-only and deliberately without self.lock: reset and demos hold the lock
+        # for seconds, and the dashboard must keep polling meanwhile. Config is
+        # immutable, so a single local copy keeps this snapshot consistent.
+        config = self.config
+        demo = {"running": self.demo_running, "note": self.demo_note}
+
+        def read(member):
+            url = f"http://{member.host}:{member.http_port}/state"
+            try:
+                return request_json(url, timeout=0.8)
+            except (ConnectionError, ValueError) as exc:
+                return {"id": member.id, "name": member.name, "unavailable": str(exc)}
+
+        with ThreadPoolExecutor(max_workers=len(config.members)) as executor:
+            states = list(executor.map(read, config.members))
+        return {"config": config.to_dict(), "managed": self.managed,
+                "states": states, "comparison": compare_replicas(states), "demo": demo}
 
     def reset(self, mode, loss=None):
         with self.lock:
