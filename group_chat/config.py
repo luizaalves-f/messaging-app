@@ -56,7 +56,7 @@ class Config:
     def to_dict(self):
         return asdict(self)
 
-       @classmethod
+    @classmethod
     def load(cls, path):
         try:
             data = json.loads(Path(path).read_text(encoding="utf-8"))
