@@ -46,6 +46,20 @@ class DashboardIntegrationTests(unittest.TestCase):
         wait_for(lambda: runtime.snapshot()["comparison"]["status"] == "synchronized")
         self.assertTrue(all(len(s["events"]) == 1 for s in runtime.snapshot()["states"]))
 
+    def test_network_applies_loss_to_reachable_peers_when_one_is_down(self):
+        runtime = Runtime(config())
+        self.addCleanup(runtime.close)
+        runtime.start()
+        # Stops Bruno, the second peer, so the first and the last are still reachable.
+        process = runtime.processes[1][0]
+        process.terminate()
+        process.wait(5)
+        with self.assertRaisesRegex(ConnectionError, "Bruno"):
+            runtime.network(0.3)
+        states = runtime.snapshot()["states"]
+        self.assertEqual([states[0]["network"]["loss"], states[2]["network"]["loss"]], [0.3, 0.3])
+        self.assertEqual(runtime.config.loss, 0.3)
+
     def test_snapshot_does_not_wait_for_lock_held_by_slow_operation(self):
         runtime = Runtime(config())
         self.addCleanup(runtime.close)

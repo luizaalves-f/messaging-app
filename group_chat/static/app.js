@@ -203,7 +203,8 @@ $("#reset").addEventListener("click", () => action(async () => {
 $("#mode").addEventListener("change", controls);
 $("#loss").addEventListener("change", () => action(async () => {
   try { await api("/api/network", { loss: Number($("#loss").value) }); }
-  catch (error) { $("#loss").value = String(snapshot.config.loss); throw error; }
+  // After a failure, show the loss the dashboard actually recorded.
+  catch (error) { await refresh(); $("#loss").value = String(snapshot.config.loss); throw error; }
 }));
 for (const scenario of ["concurrent", "causal"]) {
   $("#" + scenario).addEventListener("click", () => action(() => api("/api/demo", { scenario })));

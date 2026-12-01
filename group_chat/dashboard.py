@@ -93,10 +93,19 @@ class Runtime:
             return request_json(self.url(peer_id, "/command"), data)
 
     def network(self, loss):
+        # Tries every peer even if one is down, so reachable peers do not end up
+        # with different loss settings. An invalid value fails at the first peer,
+        # before anything changes, because every peer validates it the same way.
         with self.lock:
+            failures = []
             for m in self.config.members:
-                request_json(self.url(m.id, "/network"), {"loss": loss})
+                try:
+                    request_json(self.url(m.id, "/network"), {"loss": loss})
+                except ConnectionError:
+                    failures.append(m.name)
             self.config = dataclasses.replace(self.config, loss=float(loss))
+            if failures:
+                raise ConnectionError("Perda não aplicada em: " + ", ".join(failures) + ".")
 
     def snapshot(self):
         # Read-only and deliberately without self.lock: reset and demos hold the lock
