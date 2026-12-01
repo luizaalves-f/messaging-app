@@ -10,7 +10,6 @@ let busy = false;
 let editing = null;
 const contexts = new Map();
 const signatures = new Map();
-const retries = new Map();
 
 async function api(path, data) {
   const controller = new AbortController();
@@ -151,7 +150,7 @@ function renderInspector() {
 function render() {
   if (epoch !== snapshot.config.epoch) {
     epoch = snapshot.config.epoch;
-    contexts.clear(); signatures.clear(); retries.clear();
+    contexts.clear(); signatures.clear();
     $("#edit-dialog").close(); editing = null;
     createCards();
     $("#mode").value = snapshot.config.mode;
@@ -180,21 +179,12 @@ async function action(work) {
   if (busy || snapshot?.demo.running) return;
   busy = true; controls(); showError("");
   try { await work(); await refresh(); }
-  catch (error) { showError(error.name === "AbortError" ? "Pedido sem resposta. Tente novamente; o mesmo comando será reutilizado quando possível." : error.message); }
+  catch (error) { showError(error.name === "AbortError" ? "Pedido sem resposta. Confira a conversa antes de tentar novamente." : error.message); }
   finally { busy = false; controls(); }
 }
 
-async function submit(peerId, command) {
-  const fingerprint = JSON.stringify(command);
-  const key = peerId + ":" + fingerprint;
-  // getRandomValues also works on HTTP LAN origins, unlike randomUUID.
-  const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))]
-    .map(byte => byte.toString(16).padStart(2, "0")).join("");
-  const id = retries.get(key) || `${peerId}:${randomId()}`;
-  retries.set(key, id);
-  const result = await api(`/api/peers/${encodeURIComponent(peerId)}/command`, { ...command, id });
-  retries.delete(key);
-  return result;
+function submit(peerId, command) {
+  return api(`/api/peers/${encodeURIComponent(peerId)}/command`, command);
 }
 
 $("#reset").addEventListener("click", () => action(async () => {

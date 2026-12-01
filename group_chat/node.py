@@ -32,10 +32,11 @@ class ChatNode:
         if not isinstance(request, dict):
             raise ValueError("Pedido deve ser um objeto.")
         kind = request.get("kind", "send")
-        allowed = {"kind", "id", "text", "reply_to", "message_id"}
+        allowed = {"kind", "text", "reply_to", "message_id"}
         if set(request) - allowed:
             raise ValueError("Campos desconhecidos no pedido.")
-        command = {"kind": kind, "id": request.get("id", f"{self.peer_id}:{uuid.uuid4().hex}"),
+        # The peer always creates the ID, prefixed by its author.
+        command = {"kind": kind, "id": f"{self.peer_id}:{uuid.uuid4().hex}",
                    "author": self.peer_id}
         if kind == "send":
             command.update(text=request.get("text"), reply_to=request.get("reply_to"))
@@ -44,13 +45,7 @@ class ChatNode:
         elif kind == "delete":
             command["message_id"] = request.get("message_id")
         validate_command(command, self.conversation.members)
-        if not command["id"].startswith(self.peer_id + ":"):
-            raise ValueError("O ID do pedido deve começar com o ID do autor seguido de ':'.")
         with self.lock:
-            if command["id"] in self.submitted:
-                if self.submitted[command["id"]] != command:
-                    raise ValueError("ID já usado por outro comando.")
-                return {"id": command["id"], "status": "submitted"}
             if kind == "send" and command["reply_to"]:
                 if command["reply_to"] not in self.conversation.messages:
                     raise ValueError("Só é possível responder a mensagens já confirmadas.")

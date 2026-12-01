@@ -82,10 +82,7 @@ class NodeTests(unittest.TestCase):
     def test_total_order_preserves_reply_context_and_message_lifecycle(self):
         a, b, c = self.nodes()
         a.transport.configure_network(delays={"carla": 350})
-        original = a.submit({"id": "ana:example", "text": "Primeiro texto"})
-        self.assertEqual(a.submit({"id": "ana:example", "text": "Primeiro texto"}), original)
-        with self.assertRaises(ValueError):
-            a.submit({"id": "ana:example", "text": "Outro comando"})
+        original = a.submit({"text": "Primeiro texto"})
         with self.assertRaises(ValueError):
             b.submit({"text": "Resposta prematura", "reply_to": original["id"]})
         wait_for(lambda: original["id"] in b.snapshot()["event_ids"])

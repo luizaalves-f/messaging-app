@@ -145,7 +145,7 @@ Sequenciador ── ORDER(global_seq, command), multicast confiável ──► T
 Todos aplicam a mesma sequência determinística
 ```
 
-Pedidos, inclusive os enviados pelo próprio sequenciador, percorrem o transporte. O sequenciador atribui uma posição por ID de comando. O envio HTTP pode ser repetido com o mesmo ID e conteúdo sem executar a operação novamente; reutilizar o ID com outro conteúdo é rejeitado no peer de origem. IDs são prefixados pelo autor.
+Pedidos, inclusive os enviados pelo próprio sequenciador, percorrem o transporte. O sequenciador atribui uma posição por ID de comando; uma proposta retransmitida pelo transporte não recebe uma segunda posição. O peer de origem gera o ID de cada comando, prefixado pelo autor.
 
 Os comandos ORDER saem de um único remetente e aproveitam seu fluxo FIFO em cada destino. A aplicação também verifica a continuidade da sequência global. Os estados podem diferir **temporariamente** por atraso de entrega, mas após processar o mesmo prefixo os resultados são iguais. O sequenciador não decide por horário de parede e não há consenso ou eleição de líder.
 
@@ -192,10 +192,10 @@ Exemplo de envio diretamente a Ana:
 ```bash
 curl -X POST http://127.0.0.1:9200/command \
   -H 'Content-Type: application/json' \
-  -d '{"id":"ana:exemplo-1","kind":"send","text":"Olá, grupo!","reply_to":null}'
+  -d '{"kind":"send","text":"Olá, grupo!","reply_to":null}'
 ```
 
-Resposta `202` informa submissão, não aplicação. Consulte `/state` para observar o resultado. O ID é opcional; se omitido, o peer gera um. Use um ID estável com prefixo `ana:` para repetir uma requisição de Ana com segurança.
+Resposta `202` informa submissão, não aplicação, e traz o ID gerado pelo peer (por exemplo `ana:3f2a…`). Consulte `/state` para observar o resultado. Cada requisição cria um comando novo: repetir a mesma requisição envia a mensagem duas vezes.
 
 | Método e rota | Uso |
 | --- | --- |

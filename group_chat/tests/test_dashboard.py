@@ -32,19 +32,20 @@ class DashboardIntegrationTests(unittest.TestCase):
                 elif scenario == "causal":
                     self.assertEqual(len(state["states"][2]["causal_violations"]), 1)
 
-    def test_http_rejects_bad_commands_and_accepts_idempotent_requests(self):
+    def test_http_rejects_bad_commands_and_repeated_text_creates_new_messages(self):
         runtime = Runtime(config())
         self.addCleanup(runtime.close)
         runtime.start()
         url = runtime.url("ana", "/command")
-        for data in [{"text": ""}, {"kind": []}, {"id": "bruno:1", "text": "inválido"},
+        for data in [{"text": ""}, {"kind": []}, {"id": "ana:1", "text": "ID vem do peer"},
                      {"text": "ok", "author": "bruno"}, {"kind": "edit", "message_id": "missing", "text": "oi"}]:
             with self.assertRaises(ValueError):
                 request_json(url, data)
-        command = {"id": "ana:repeat", "text": "Uma vez só"}
-        self.assertEqual(request_json(url, command), request_json(url, command))
+        first = request_json(url, {"text": "ok"})
+        second = request_json(url, {"text": "ok"})
+        self.assertNotEqual(first["id"], second["id"])
         wait_for(lambda: runtime.snapshot()["comparison"]["status"] == "synchronized")
-        self.assertTrue(all(len(s["events"]) == 1 for s in runtime.snapshot()["states"]))
+        self.assertTrue(all(len(s["messages"]) == 2 for s in runtime.snapshot()["states"]))
 
     def test_network_applies_loss_to_reachable_peers_when_one_is_down(self):
         runtime = Runtime(config())
