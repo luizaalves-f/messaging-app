@@ -6,6 +6,10 @@ Chat de grupo replicado para demonstrar que **receber todas as mensagens em FIFO
 
 ![Divergência FIFO: Carla entrega a resposta antes da pergunta e registra a violação de contexto](docs/conversa-fifo.png)
 
+## Por que a ordem é crítica nesta aplicação
+
+Cada réplica aplica os comandos na ordem em que os recebe, então uma ordem diferente produz uma conversa diferente, mesmo que todas tenham recebido as mesmas mensagens. Com mensagens concorrentes, cada participante vê as falas intercaladas de um jeito, e uma resposta pode aparecer antes da pergunta. No cenário da demonstração, Carla lê "Sim, pode apagar." antes de saber o que seria apagado. O FIFO da parte 1 não evita isso, porque só ordena as mensagens de cada remetente. Por isso a aplicação oferece ordem total, em que todas as réplicas aplicam os comandos na mesma sequência, e um hash do estado de cada réplica mostra se as conversas são iguais.
+
 ## Executar
 
 Python **3.10 ou superior** e um navegador moderno. Esta parte usa somente a biblioteca padrão: não precisa de `pip install`, Node, serviço externo nem IP público.
