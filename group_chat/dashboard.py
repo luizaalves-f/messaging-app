@@ -1,4 +1,4 @@
-"""Process launcher and read-only replica comparison; never orders chat commands."""
+"""Lançador de processos e comparação das réplicas (só leitura); nunca ordena comandos do chat."""
 
 import dataclasses
 import json
@@ -93,9 +93,9 @@ class Runtime:
             return request_json(self.url(peer_id, "/command"), data)
 
     def network(self, loss):
-        # Tries every peer even if one is down, so reachable peers do not end up
-        # with different loss settings. An invalid value fails at the first peer,
-        # before anything changes, because every peer validates it the same way.
+        # Tenta todos os peers mesmo que um esteja fora do ar, para que os peers
+        # alcançáveis não fiquem com perdas diferentes. Um valor inválido falha já no
+        # primeiro peer, antes de qualquer mudança, porque todos validam da mesma forma.
         with self.lock:
             failures = []
             for m in self.config.members:
@@ -108,9 +108,9 @@ class Runtime:
                 raise ConnectionError("Perda não aplicada em: " + ", ".join(failures) + ".")
 
     def snapshot(self):
-        # Read-only and deliberately without self.lock: reset and demos hold the lock
-        # for seconds, and the dashboard must keep polling meanwhile. Config is
-        # immutable, so a single local copy keeps this snapshot consistent.
+        # Só leitura e de propósito sem self.lock: o reset e os cenários seguram o lock
+        # por segundos, e o painel precisa continuar atualizando nesse meio-tempo. Config
+        # é imutável, então uma única cópia local mantém este snapshot consistente.
         config = self.config
         demo = {"running": self.demo_running, "note": self.demo_note}
 
@@ -136,7 +136,7 @@ class Runtime:
             self.demo_note = ""
 
     def _restart(self, mode, loss):
-        # Validate before stopping a working session.
+        # Valida antes de encerrar uma sessão que está funcionando.
         config = dataclasses.replace(self.config, epoch=uuid.uuid4().hex, mode=mode, loss=loss)
         self._stop_processes()
         self.config = config

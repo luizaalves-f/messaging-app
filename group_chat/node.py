@@ -1,4 +1,4 @@
-"""A peer owns its conversation. HTTP is control/UI; peer traffic is UDP only."""
+"""Cada peer mantém sua conversa. HTTP é só controle e interface; o tráfego entre peers é só UDP."""
 
 import copy
 import queue
@@ -35,7 +35,7 @@ class ChatNode:
         allowed = {"kind", "text", "reply_to", "message_id"}
         if set(request) - allowed:
             raise ValueError("Campos desconhecidos no pedido.")
-        # The peer always creates the ID, prefixed by its author.
+        # O próprio peer sempre gera o ID, prefixado pelo autor.
         command = {"kind": kind, "id": f"{self.peer_id}:{uuid.uuid4().hex}",
                    "author": self.peer_id}
         if kind == "send":
@@ -90,8 +90,8 @@ class ChatNode:
                 with self.lock:
                     self._deliver(sender, envelope)
             except (ValueError, KeyError, TypeError) as exc:
-                # Invalid commands cannot take down the receiver thread. They are
-                # recorded for the inspector but do not block the peer.
+                # Comandos inválidos não podem derrubar a thread de recepção. Eles ficam
+                # registrados para o inspetor, mas não bloqueiam o peer.
                 with self.lock:
                     self.rejected.append(f"Comando de {sender} rejeitado: {exc}")
             finally:

@@ -51,7 +51,7 @@ class DashboardIntegrationTests(unittest.TestCase):
         runtime = Runtime(config())
         self.addCleanup(runtime.close)
         runtime.start()
-        # Stops Bruno, the second peer, so the first and the last are still reachable.
+        # Encerra Bruno, o segundo peer, para que o primeiro e o último continuem alcançáveis.
         process = runtime.processes[1][0]
         process.terminate()
         process.wait(5)
@@ -65,7 +65,7 @@ class DashboardIntegrationTests(unittest.TestCase):
         runtime = Runtime(config())
         self.addCleanup(runtime.close)
         runtime.start()
-        # Simulates a reset or demo holding the lock in another thread.
+        # Simula um reset ou cenário segurando o lock em outra thread.
         holding, release = threading.Event(), threading.Event()
 
         def hold_lock():

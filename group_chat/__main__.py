@@ -1,4 +1,4 @@
-"""python3 -m group_chat [run | peer | dashboard]."""
+"""Ponto de entrada: python3 -m group_chat [run | peer | dashboard]."""
 
 import argparse
 import signal
@@ -14,7 +14,7 @@ from .node import ChatNode
 
 def serve(server):
     def stop(*_):
-        # shutdown must run outside the serve_forever thread.
+        # shutdown precisa rodar fora da thread do serve_forever.
         threading.Thread(target=server.shutdown, daemon=True).start()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, stop)
@@ -58,7 +58,7 @@ def main():
             else:
                 config = Config.load(args.config)
             runtime = Runtime(config, managed=args.action == "run")
-            # Reserve the dashboard port before launching any child process.
+            # Reserva a porta do painel antes de iniciar qualquer processo filho.
             server = dashboard_server(runtime, args.host, args.port)
             try:
                 runtime.start()

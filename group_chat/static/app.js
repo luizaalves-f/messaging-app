@@ -154,7 +154,7 @@ function render() {
     $("#edit-dialog").close(); editing = null;
     createCards();
     $("#mode").value = snapshot.config.mode;
-    // Preserve arbitrary CLI loss settings, not just the presets.
+    // Preserva perdas personalizadas vindas da linha de comando, não só as predefinidas.
     const loss = String(snapshot.config.loss);
     if (![...$("#loss").options].some(option => option.value === loss)) {
       $("#loss").add(new Option(`${Math.round(snapshot.config.loss * 100)}% · personalizada`, loss));
@@ -193,7 +193,7 @@ $("#reset").addEventListener("click", () => action(async () => {
 $("#mode").addEventListener("change", controls);
 $("#loss").addEventListener("change", () => action(async () => {
   try { await api("/api/network", { loss: Number($("#loss").value) }); }
-  // After a failure, show the loss the dashboard actually recorded.
+  // Depois de uma falha, mostra a perda que o painel realmente registrou.
   catch (error) { await refresh(); $("#loss").value = String(snapshot.config.loss); throw error; }
 }));
 for (const scenario of ["concurrent", "causal"]) {
@@ -210,7 +210,7 @@ $("#replicas").addEventListener("submit", event => {
   action(async () => {
     await submit(peer, { kind: "send", text: input.value, reply_to: contexts.get(peer) || null });
     input.value = ""; contexts.delete(peer); $(".compose-context", form).hidden = true;
-    // Focus is restored after controls are re-enabled.
+    // O foco volta depois que os controles são reativados.
     setTimeout(() => input.focus(), 0);
   });
 });

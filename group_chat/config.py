@@ -1,4 +1,4 @@
-"""Explicit membership shared by the dashboard and the independent peer processes."""
+"""Grupo fixo e explícito, compartilhado pelo painel e pelos processos independentes dos peers."""
 
 import json
 import re

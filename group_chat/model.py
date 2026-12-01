@@ -1,4 +1,4 @@
-"""Deterministic replicated conversation; no sockets, clocks or local randomness."""
+"""Conversa replicada determinística: sem sockets, relógio ou aleatoriedade local."""
 
 import copy
 import hashlib
@@ -104,7 +104,7 @@ class Conversation:
 
     def snapshot(self):
         messages = [copy.deepcopy(self.messages[i]) for i in self.order]
-        # Includes order AND decisions; matching text alone is insufficient.
+        # Inclui a ordem E as decisões; textos iguais, sozinhos, não bastam.
         canonical = {"messages": messages, "events": self.events,
                      "causal_violations": self.causal_violations}
         digest = hashlib.sha256(json.dumps(canonical, sort_keys=True,

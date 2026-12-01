@@ -101,7 +101,7 @@ class NodeTests(unittest.TestCase):
 
     def test_rejected_network_command_is_recorded_without_blocking_peer(self):
         a, b, _ = self.nodes()
-        # In total mode a FIFO envelope is invalid and must be rejected.
+        # No modo total, um envelope FIFO é inválido e deve ser rejeitado.
         command = {"kind": "send", "id": "ana:fora-do-modo", "author": "ana",
                    "text": "Inválido", "reply_to": None}
         b.transport.deliveries.put(("ana", 0, {"type": "FIFO", "command": command}))

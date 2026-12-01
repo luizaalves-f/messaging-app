@@ -1,9 +1,10 @@
-"""Reliable FIFO overlay multicast over UDP.
+"""Multicast de aplicação confiável e FIFO sobre UDP.
 
-Evolution of Part 1's ACK/retransmission/holdback protocol, with JSON, a delivery
-queue, configurable addresses and a continuous lifecycle. A stream is identified
-by (epoch, sender, destination): unicast requests cannot leave gaps in broadcasts.
-ACK means receipt into volatile memory, not application commit or durable storage.
+Evolução do protocolo da parte 1 (ACK, retransmissão e buffer de mensagens adiantadas),
+com JSON, fila de entrega, endereços configuráveis e ciclo de vida contínuo. Cada fluxo
+é identificado por (epoch, remetente, destino): envios unicast não deixam lacunas nos
+multicasts. ACK significa recebimento em memória, não execução na aplicação nem
+gravação em disco.
 """
 
 import json
@@ -75,7 +76,7 @@ class ReliableFifoTransport:
             return seq
 
     def multicast(self, payload):
-        # Includes self: local commands follow exactly the same delivery path.
+        # Inclui o próprio peer: comandos locais seguem exatamente o mesmo caminho de entrega.
         with self.lock:
             for destination in self.addresses:
                 self.send(destination, payload)
@@ -130,7 +131,7 @@ class ReliableFifoTransport:
                 self.error = str(exc)
 
     def _parse(self, raw):
-        """Returns the packet as a dict, or None if it is malformed or not for this peer."""
+        """Devolve o pacote como dict, ou None se ele for malformado ou não for para este peer."""
         if len(raw) > MAX_PACKET:
             return None
         try:
@@ -139,7 +140,7 @@ class ReliableFifoTransport:
             return None
         if not isinstance(msg, dict):
             return None
-        # Packets from another session or addressed to another peer are discarded.
+        # Pacotes de outra sessão ou endereçados a outro peer são descartados.
         if msg.get("epoch") != self.config.epoch or msg.get("destination") != self.peer_id:
             return None
         sender = msg.get("sender")

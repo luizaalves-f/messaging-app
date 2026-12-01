@@ -1,4 +1,4 @@
-"""Small JSON HTTP boundary shared by peer and dashboard servers (stdlib only)."""
+"""Camada HTTP/JSON compartilhada pelos servidores dos peers e do painel (só biblioteca padrão)."""
 
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
