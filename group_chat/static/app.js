@@ -143,7 +143,8 @@ function renderInspector() {
       <h3>Log de execução</h3><ol class="event-log">${state.events.map(event => `<li class="${event.accepted ? "" : "rejected"}">
         ${event.global_seq ? `global #${event.global_seq}` : `local #${event.position}`} · ${escapeHTML(event.command.author)} · ${escapeHTML(event.command.kind)}<br>
         ${escapeHTML(event.command.text || event.command.message_id)}<br><span class="subtle">${escapeHTML(event.id.slice(0, 22))} · ${event.accepted ? "aceita" : escapeHTML(event.reason)}</span></li>`).join("")}</ol>
-      ${state.causal_violations.length ? `<h3>Dependências ausentes na entrega</h3><pre>${escapeHTML(JSON.stringify(state.causal_violations, null, 2))}</pre>` : ""}</section>`;
+      ${state.causal_violations.length ? `<h3>Dependências ausentes na entrega</h3><pre>${escapeHTML(JSON.stringify(state.causal_violations, null, 2))}</pre>` : ""}
+      ${state.rejected.length ? `<h3>Comandos de rede rejeitados</h3><pre>${escapeHTML(state.rejected.join("\n"))}</pre>` : ""}</section>`;
   }).join("");
 }
 

@@ -102,6 +102,17 @@ class NodeTests(unittest.TestCase):
         self.assertTrue(all(not s["causal_violations"] for s in states))
         self.assertTrue(states[0]["messages"][0]["deleted"])
 
+    def test_rejected_network_command_is_recorded_without_blocking_peer(self):
+        a, b, _ = self.nodes()
+        # In total mode a FIFO envelope is invalid and must be rejected.
+        command = {"kind": "send", "id": "ana:fora-do-modo", "author": "ana",
+                   "text": "Inválido", "reply_to": None}
+        b.transport.deliveries.put(("ana", 0, {"type": "FIFO", "command": command}))
+        wait_for(lambda: b.snapshot()["rejected"])
+        self.assertIsNone(b.snapshot()["error"])
+        sent = b.submit({"text": "Ainda funciono"})["id"]
+        wait_for(lambda: sent in a.snapshot()["event_ids"] and sent in b.snapshot()["event_ids"])
+
 
 if __name__ == "__main__":
     unittest.main()

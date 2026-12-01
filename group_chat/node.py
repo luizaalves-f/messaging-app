@@ -22,7 +22,7 @@ class ChatNode:
         self.next_global = 1
         self.expected_global = 1
         self.closed = threading.Event()
-        self.error = None
+        self.rejected = []
         self.transport = ReliableFifoTransport(config, peer_id, bind_host)
         self.thread = threading.Thread(target=self._consume, name=f"application-{peer_id}",
                                        daemon=True)
@@ -76,7 +76,7 @@ class ChatNode:
             return {"id": self.peer_id, "name": self.member.name, "epoch": self.config.epoch,
                     "mode": self.config.mode, "sequencer": self.config.sequencer,
                     **conversation, "pending": pending, "network": network,
-                    "error": self.error or network["error"],
+                    "error": network["error"], "rejected": list(self.rejected),
                     "idle": not pending and not network["pending_acks"]
                     and not network["buffered"] and not network["queued_deliveries"]}
 
@@ -95,9 +95,10 @@ class ChatNode:
                 with self.lock:
                     self._deliver(sender, envelope)
             except (ValueError, KeyError, TypeError) as exc:
-                # Invalid commands cannot take down the receiver thread.
+                # Invalid commands cannot take down the receiver thread. They are
+                # recorded for the inspector but do not block the peer.
                 with self.lock:
-                    self.error = f"Comando de rede rejeitado: {exc}"
+                    self.rejected.append(f"Comando de {sender} rejeitado: {exc}")
             finally:
                 self.transport.deliveries.task_done()
 
