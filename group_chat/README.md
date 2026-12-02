@@ -165,9 +165,9 @@ O SHA-256 considera a ordem e o conteúdo das mensagens, comandos, decisões, po
 
 ## Executar peers separadamente ou em máquinas distintas
 
-Copie [`example-config.json`](example-config.json) e configure os endereços alcançáveis dos peers. Todos devem usar **o mesmo arquivo**, incluindo `epoch`, modo e ordem de membros. Na raiz do projeto, em três terminais ou máquinas:
+Copie [`example-config.json`](example-config.json) e configure os endereços alcançáveis dos peers. Todos devem usar **o mesmo arquivo**, incluindo `epoch`, modo e ordem de membros. Os IDs usam letras minúsculas ASCII, números, `_` e `-`, começam com letra e têm até 40 caracteres. Os nomes exibidos podem conter espaços e acentos. Os endereços são IPv4 ou nomes que resolvem para IPv4.
 
-Os IDs usam letras minúsculas ASCII, números, `_` e `-`, começam com letra e têm até 40 caracteres. Os nomes exibidos podem conter espaços e acentos. Os endereços são IPv4 ou nomes que resolvem para IPv4.
+Na raiz do projeto, em três terminais ou máquinas:
 
 ```bash
 python3 -m group_chat peer --config group_chat/example-config.json --id ana
