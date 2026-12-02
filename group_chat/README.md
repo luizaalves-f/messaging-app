@@ -6,9 +6,13 @@ Chat de grupo replicado para demonstrar que **receber todas as mensagens em FIFO
 
 ![Divergência FIFO: Carla entrega a resposta antes da pergunta e registra a violação de contexto](docs/conversa-fifo.png)
 
+## Por que a ordem é crítica nesta aplicação
+
+Cada réplica aplica os comandos na ordem em que os recebe, então uma ordem diferente produz uma conversa diferente, mesmo que todas tenham recebido as mesmas mensagens. Com mensagens concorrentes, cada participante vê as falas intercaladas de um jeito, e uma resposta pode aparecer antes da pergunta. No cenário da demonstração, Carla lê "Sim, pode apagar." antes de saber o que seria apagado. O FIFO da parte 1 não evita isso, porque só ordena as mensagens de cada remetente. Por isso a aplicação oferece ordem total, em que todas as réplicas aplicam os comandos na mesma sequência, e um hash do estado de cada réplica mostra se as conversas são iguais.
+
 ## Executar
 
-Python **3.10 ou superior** e um navegador moderno. Esta parte usa somente a biblioteca padrão: não precisa de `pip install`, Node, serviço externo nem IP público.
+Python **3.10 ou superior** e um navegador moderno. Esta parte usa somente a biblioteca padrão: não precisa de `pip install`, Node, serviço externo nem IP público. Os comandos deste documento usam `python3`; no Windows, use `python`.
 
 Na raiz do repositório:
 
@@ -38,7 +42,7 @@ Portas padrão: painel HTTP `8080`, peers UDP `9100–9102`, peers HTTP `9200–
 - O seletor de perda se aplica imediatamente aos peers. Ele afeta a recepção de DATA e ACK, inclusive tráfego para o próprio peer.
 - Para trocar o protocolo, selecione a garantia e clique em **Nova sessão**. Essa ação limpa o histórico, reinicia os processos e muda o identificador da sessão. Mudar somente o seletor não troca o protocolo em execução; o modo ativo aparece junto à sessão.
 - Os cenários guiados também iniciam uma sessão vazia, usando **o modo ativo** e a perda configurada. Durante o cenário, o painel bloqueia envios manuais.
-- **Inspetor** mostra retransmissões, duplicatas, ACKs pendentes, buffers, posições de execução e decisões aceitas/rejeitadas.
+- **Inspetor** mostra retransmissões, duplicatas, ACKs pendentes, buffers, posições de execução e decisões aceitas/rejeitadas. Comandos recebidos pela rede que a réplica rejeitou, como um envelope incompatível com o modo, aparecem em **Comandos de rede rejeitados**, sem bloquear o peer.
 - **Exportar evidências** baixa o estado, os logs e as métricas das réplicas em JSON. Para um registro final, espere o sistema sair de “Mensagens em trânsito”.
 
 ## Roteiro da apresentação
@@ -67,7 +71,23 @@ Em FIFO, a mensagem de Ana e a de Bruno pertencem a fluxos diferentes. Preservar
 2. Acompanhe as retransmissões e ACKs no inspetor. O protocolo também confirma novamente DATA duplicados, recuperando ACKs perdidos.
 3. Espere as réplicas ficarem ociosas. Os hashes e a sequência completa de comandos devem coincidir, sem mensagens duplicadas.
 
-Os atrasos artificiais valem para cada novo DATA na rota configurada; retransmissões só começam após sua primeira liberação. Eles não são uma pausa na interface. Ao concluir um cenário com sucesso, os atrasos são removidos; a perda continua ativa. Com perda aleatória, o tempo de conclusão varia e a ordem relativa dos pedidos concorrentes pode mudar; o modo total continua exigindo acordo, sem prometer que um determinado autor será sempre o primeiro. Para reproduzir exatamente as divergências FIFO dos roteiros, use 0% de perda.
+Os atrasos artificiais valem para cada novo DATA na rota configurada; retransmissões só começam após sua primeira liberação. Eles não são uma pausa na interface. Ao fim de cada cenário, mesmo que ele seja interrompido, os atrasos são removidos; a perda continua ativa. Com perda aleatória, o tempo de conclusão varia e a ordem relativa dos pedidos concorrentes pode mudar; o modo total continua exigindo acordo, sem prometer que um determinado autor será sempre o primeiro. Para reproduzir exatamente as divergências FIFO dos roteiros, use 0% de perda.
+
+## Melhorias em relação à parte 1
+
+A parte 2 parte do multicast confiável FIFO de [`reliable_multicast/`](../reliable_multicast/), que continua preservado para a entrega da parte 1. O protocolo é o mesmo (ACK por destino, retransmissão por timeout e buffer de mensagens adiantadas), mas foi reorganizado para servir a uma aplicação.
+
+| Aspecto | Parte 1 (`reliable_multicast/`) | Parte 2 (`group_chat/`) |
+| --- | --- | --- |
+| Significado das mensagens | Números `0..nMsgs-1`, sem significado | Comandos `send`, `edit` e `delete` sobre uma conversa replicada |
+| Ordenação | Somente FIFO por remetente | FIFO ou ordem total com sequenciador, escolhida por sessão |
+| Serialização | `pickle`, que executa código ao desserializar dados recebidos da rede | JSON, com validação de cada campo recebido |
+| Grupo e endereços | IP público obtido de um serviço externo, registro no `GroupMngr` e endereços fixos em `constMP.py` | Arquivo de configuração com endereços e portas; vários peers na mesma máquina |
+| Ciclo de vida | Experimento finito: handshake, envio de `nMsgs` mensagens e fim | Processo contínuo, com encerramento explícito |
+| Verificação | `comparisonServer` compara os logs ao fim da rodada | Cada réplica calcula um hash do próprio estado; o painel compara as réplicas durante a execução |
+| Simulação de rede | `LOSS_RATE` fixo em `constMP.py` | Perda ajustável em tempo de execução e atraso por rota |
+| Organização do código | `peerCommunicator.py` mistura registro, rede, experimento e log em código de módulo | Camadas separadas: transporte, modelo, nó e HTTP |
+| Testes | Nenhum | Testes automatizados de modelo, rede e integração |
 
 ## Arquitetura
 
@@ -94,7 +114,7 @@ O painel apenas encaminha pedidos, consulta estados e conduz os cenários. **Nã
 | `transport.py` | UDP, ACK, retransmissão, FIFO, perda e atraso simulados |
 | `model.py` | Conversa determinística, respostas, edição, exclusão, decisões e hash |
 | `node.py` | Integração da aplicação com FIFO ou sequenciador |
-| `http_api.py` | Fronteira HTTP/JSON dos peers |
+| `http_api.py` | Servidor HTTP/JSON dos peers e base HTTP compartilhada com o painel |
 | `dashboard.py` | Processos, comparação de réplicas, exportação e cenários |
 | `config.py` | Grupo fixo, endereços, portas e sessão |
 | `static/` | Interface sem dependências ou CDN |
@@ -108,7 +128,7 @@ O fluxo FIFO é identificado por **sessão + remetente + destino**. Cada destina
 
 O receptor confirma inclusive duplicatas. Mensagens adiantadas são confirmadas ao entrar no buffer, mas só chegam à aplicação depois das anteriores. ACK significa **recebimento em memória**, não execução da aplicação nem persistência em disco.
 
-A implementação original de `reliable_multicast/` permanece preservada para a entrega da parte 1. A nova camada evolui seu protocolo para uma aplicação contínua: substitui `pickle` por JSON, entrega o payload em uma fila, aceita endereços/portas configuráveis, expõe métricas e oferece encerramento explícito. Em vez da barreira de handshake do experimento finito, o lançador espera a saúde dos peers antes de expor a sessão; envios para peers ainda indisponíveis continuam pendentes e são retransmitidos.
+As diferenças em relação à implementação da parte 1 estão em [Melhorias em relação à parte 1](#melhorias-em-relação-à-parte-1). Em vez da barreira de handshake do experimento finito, o lançador espera a saúde dos peers antes de expor a sessão; envios para peers ainda indisponíveis continuam pendentes e são retransmitidos.
 
 ### Modo FIFO
 
@@ -125,7 +145,7 @@ Sequenciador ── ORDER(global_seq, command), multicast confiável ──► T
 Todos aplicam a mesma sequência determinística
 ```
 
-Pedidos, inclusive os enviados pelo próprio sequenciador, percorrem o transporte. O sequenciador atribui uma posição por ID de comando. O envio HTTP pode ser repetido com o mesmo ID e conteúdo sem executar a operação novamente; reutilizar o ID com outro conteúdo é rejeitado no peer de origem. IDs são prefixados pelo autor.
+Pedidos, inclusive os enviados pelo próprio sequenciador, percorrem o transporte. O sequenciador atribui uma posição por ID de comando; uma proposta retransmitida pelo transporte não recebe uma segunda posição. O peer de origem gera o ID de cada comando, prefixado pelo autor.
 
 Os comandos ORDER saem de um único remetente e aproveitam seu fluxo FIFO em cada destino. A aplicação também verifica a continuidade da sequência global. Os estados podem diferir **temporariamente** por atraso de entrega, mas após processar o mesmo prefixo os resultados são iguais. O sequenciador não decide por horário de parede e não há consenso ou eleição de líder.
 
@@ -145,9 +165,9 @@ O SHA-256 considera a ordem e o conteúdo das mensagens, comandos, decisões, po
 
 ## Executar peers separadamente ou em máquinas distintas
 
-Copie [`example-config.json`](example-config.json) e configure os endereços alcançáveis dos peers. Todos devem usar **o mesmo arquivo**, incluindo `epoch`, modo e ordem de membros. Na raiz do projeto, em três terminais ou máquinas:
+Copie [`example-config.json`](example-config.json) e configure os endereços alcançáveis dos peers. Todos devem usar **o mesmo arquivo**, incluindo `epoch`, modo e ordem de membros. Os IDs usam letras minúsculas ASCII, números, `_` e `-`, começam com letra e têm até 40 caracteres. Os nomes exibidos podem conter espaços e acentos. Os endereços são IPv4 ou nomes que resolvem para IPv4.
 
-Os IDs usam letras minúsculas ASCII, números, `_` e `-`, começam com letra e têm até 40 caracteres. Os nomes exibidos podem conter espaços e acentos. Os endereços são IPv4 ou nomes que resolvem para IPv4.
+Na raiz do projeto, em três terminais ou máquinas:
 
 ```bash
 python3 -m group_chat peer --config group_chat/example-config.json --id ana
@@ -167,15 +187,15 @@ Se o endereço anunciado não estiver disponível para bind local, por exemplo a
 
 ## API de controle
 
-Exemplo de envio diretamente a Ana:
+Exemplo de envio diretamente a Ana. O comando usa a sintaxe de terminal do Linux e do macOS; no Windows, rode-o no Git Bash, porque o `cmd` e o PowerShell tratam as aspas simples de outra forma.
 
 ```bash
 curl -X POST http://127.0.0.1:9200/command \
   -H 'Content-Type: application/json' \
-  -d '{"id":"ana:exemplo-1","kind":"send","text":"Olá, grupo!","reply_to":null}'
+  -d '{"kind":"send","text":"Olá, grupo!","reply_to":null}'
 ```
 
-Resposta `202` informa submissão, não aplicação. Consulte `/state` para observar o resultado. O ID é opcional; se omitido, o peer gera um. Use um ID estável com prefixo `ana:` para repetir uma requisição de Ana com segurança.
+Resposta `202` informa submissão, não aplicação, e traz o ID gerado pelo peer (por exemplo `ana:3f2a…`). Consulte `/state` para observar o resultado. Cada requisição cria um comando novo: repetir a mesma requisição envia a mensagem duas vezes.
 
 | Método e rota | Uso |
 | --- | --- |
@@ -197,7 +217,7 @@ Na raiz:
 python3 -m unittest discover -s group_chat/tests -v
 ```
 
-Os testes verificam regras de autoria e exclusão, replay determinístico, supressão de duplicatas, proteção das referências de resposta, buffer FIFO diante de inversões, isolamento entre sessões e convergência sob perda de DATA/ACK. A integração do painel inicia processos reais e executa os dois cenários em FIFO e ordem total, incluindo perda de pacotes. Não depende de serviços externos.
+Os testes verificam regras de autoria e exclusão, replay determinístico, supressão de duplicatas, proteção das referências de resposta, buffer FIFO diante de inversões, isolamento entre sessões e convergência sob perda de DATA/ACK. A integração do painel inicia processos reais e executa os dois cenários em FIFO e ordem total, incluindo perda de pacotes. Também verificam que um comando de rede rejeitado fica registrado sem bloquear o peer, que o painel continua respondendo enquanto uma nova sessão ou um cenário está em andamento e que a perda é aplicada aos peers disponíveis mesmo quando um deles está fora do ar. Não depende de serviços externos.
 
 ## Limites do trabalho
 

@@ -6,7 +6,7 @@ from group_chat.config import Config, Member
 
 
 def config(mode="total", loss=0.0, count=3):
-    # Reserve all ports together so a port cannot be picked twice in one group.
+    # Reserva todas as portas juntas, para que a mesma porta não seja escolhida duas vezes.
     sockets = []
     ports = []
     try:

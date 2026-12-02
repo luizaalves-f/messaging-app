@@ -40,13 +40,20 @@ Permite comparar FIFO por remetente com ordem total por sequenciador, responder,
 editar e apagar mensagens e reproduzir conflitos de ordenação com atrasos e perda de pacotes.
 O painel mostra as três conversas, métricas da rede e logs exportáveis.
 
+**Por que a ordem é crítica:** cada participante mantém sua própria cópia da conversa e aplica
+as mensagens na ordem em que chegam. Com apenas FIFO, como na parte 1, uma resposta pode
+aparecer antes da pergunta e cada participante pode ver uma conversa diferente. Com ordem
+total, todas as cópias aplicam as mensagens na mesma sequência e mostram a mesma conversa.
+
+![Com FIFO, Carla recebe a resposta antes da pergunta e a sua conversa diverge das demais](group_chat/docs/conversa-fifo.png)
+
 Requisito desta parte: **Python 3.10+**, sem dependências externas. Na raiz:
 
 ```bash
 python3 -m group_chat
 ```
 
-Abra **http://127.0.0.1:8080**. Para encerrar o painel e os peers, use `Ctrl+C`.
+No Windows, use `python` no lugar de `python3`. Abra **http://127.0.0.1:8080**. Para encerrar o painel e os peers, use `Ctrl+C`.
 
 Veja [a documentação da parte 2](group_chat/README.md) para os cenários de apresentação,
 arquitetura, garantias, limites, testes e execução em máquinas distintas.

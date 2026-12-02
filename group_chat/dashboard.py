@@ -1,4 +1,4 @@
-"""Process launcher and read-only replica comparison; never orders chat commands."""
+"""Lançador de processos e comparação das réplicas (só leitura); nunca ordena comandos do chat."""
 
 import dataclasses
 import json
@@ -93,23 +93,38 @@ class Runtime:
             return request_json(self.url(peer_id, "/command"), data)
 
     def network(self, loss):
+        # Tenta todos os peers mesmo que um esteja fora do ar, para que os peers
+        # alcançáveis não fiquem com perdas diferentes. Um valor inválido falha já no
+        # primeiro peer, antes de qualquer mudança, porque todos validam da mesma forma.
         with self.lock:
+            failures = []
             for m in self.config.members:
-                request_json(self.url(m.id, "/network"), {"loss": loss})
+                try:
+                    request_json(self.url(m.id, "/network"), {"loss": loss})
+                except ConnectionError:
+                    failures.append(m.name)
             self.config = dataclasses.replace(self.config, loss=float(loss))
+            if failures:
+                raise ConnectionError("Perda não aplicada em: " + ", ".join(failures) + ".")
 
     def snapshot(self):
-        with self.lock:
-            def read(member):
-                try:
-                    return request_json(self.url(member.id, "/state"), timeout=0.8)
-                except (ConnectionError, ValueError) as exc:
-                    return {"id": member.id, "name": member.name, "unavailable": str(exc)}
-            with ThreadPoolExecutor(max_workers=len(self.config.members)) as executor:
-                states = list(executor.map(read, self.config.members))
-            return {"config": self.config.to_dict(), "managed": self.managed,
-                    "states": states, "comparison": compare_replicas(states),
-                    "demo": {"running": self.demo_running, "note": self.demo_note}}
+        # Só leitura e de propósito sem self.lock: o reset e os cenários seguram o lock
+        # por segundos, e o painel precisa continuar atualizando nesse meio-tempo. Config
+        # é imutável, então uma única cópia local mantém este snapshot consistente.
+        config = self.config
+        demo = {"running": self.demo_running, "note": self.demo_note}
+
+        def read(member):
+            url = f"http://{member.host}:{member.http_port}/state"
+            try:
+                return request_json(url, timeout=0.8)
+            except (ConnectionError, ValueError) as exc:
+                return {"id": member.id, "name": member.name, "unavailable": str(exc)}
+
+        with ThreadPoolExecutor(max_workers=len(config.members)) as executor:
+            states = list(executor.map(read, config.members))
+        return {"config": config.to_dict(), "managed": self.managed,
+                "states": states, "comparison": compare_replicas(states), "demo": demo}
 
     def reset(self, mode, loss=None):
         with self.lock:
@@ -121,7 +136,7 @@ class Runtime:
             self.demo_note = ""
 
     def _restart(self, mode, loss):
-        # Validate before stopping a working session.
+        # Valida antes de encerrar uma sessão que está funcionando.
         config = dataclasses.replace(self.config, epoch=uuid.uuid4().hex, mode=mode, loss=loss)
         self._stop_processes()
         self.config = config

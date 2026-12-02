@@ -1,9 +1,10 @@
-"""Reliable FIFO overlay multicast over UDP.
+"""Multicast de aplicação confiável e FIFO sobre UDP.
 
-Evolution of Part 1's ACK/retransmission/holdback protocol, with JSON, a delivery
-queue, configurable addresses and a continuous lifecycle. A stream is identified
-by (epoch, sender, destination): unicast requests cannot leave gaps in broadcasts.
-ACK means receipt into volatile memory, not application commit or durable storage.
+Evolução do protocolo da parte 1 (ACK, retransmissão e buffer de mensagens adiantadas),
+com JSON, fila de entrega, endereços configuráveis e ciclo de vida contínuo. Cada fluxo
+é identificado por (epoch, remetente, destino): envios unicast não deixam lacunas nos
+multicasts. ACK significa recebimento em memória, não execução na aplicação nem
+gravação em disco.
 """
 
 import json
@@ -75,7 +76,7 @@ class ReliableFifoTransport:
             return seq
 
     def multicast(self, payload):
-        # Includes self: local commands follow exactly the same delivery path.
+        # Inclui o próprio peer: comandos locais seguem exatamente o mesmo caminho de entrega.
         with self.lock:
             for destination in self.addresses:
                 self.send(destination, payload)
@@ -86,11 +87,13 @@ class ReliableFifoTransport:
                 if type(loss) not in (int, float) or not 0 <= loss <= 0.8:
                     raise ValueError("Perda deve estar entre 0 e 0.8.")
             if delays is not None:
-                if not isinstance(delays, dict) or any(
-                    dest not in self.addresses or type(ms) not in (int, float)
-                    or not 0 <= ms <= 10000 for dest, ms in delays.items()
-                ):
-                    raise ValueError("Atrasos devem mapear participantes para 0..10000 ms.")
+                if not isinstance(delays, dict):
+                    raise ValueError("Atrasos devem ser um objeto {participante: ms}.")
+                for dest, ms in delays.items():
+                    if dest not in self.addresses:
+                        raise ValueError(f"Participante desconhecido nos atrasos: {dest}.")
+                    if type(ms) not in (int, float) or not 0 <= ms <= 10000:
+                        raise ValueError("Atrasos devem estar entre 0 e 10000 ms.")
             if loss is not None:
                 self.loss = float(loss)
             if delays is not None:
@@ -127,26 +130,42 @@ class ReliableFifoTransport:
             if not self.closed.is_set():
                 self.error = str(exc)
 
-    def _receive(self, raw):
+    def _parse(self, raw):
+        """Devolve o pacote como dict, ou None se ele for malformado ou não for para este peer."""
+        if len(raw) > MAX_PACKET:
+            return None
         try:
             msg = json.loads(raw)
-            if not isinstance(msg, dict) or len(raw) > MAX_PACKET:
-                raise ValueError
-            sender, seq = msg["sender"], msg["seq"]
-            if (msg["epoch"] != self.config.epoch or msg["destination"] != self.peer_id
-                    or sender not in self.addresses
-                    or type(seq) is not int or seq < 0):
-                raise ValueError
-            if msg["kind"] == "ACK":
-                self.pending.pop((sender, seq), None)
-                self.stats["acks_received"] += 1
-                return
-            if msg["kind"] != "DATA" or not isinstance(msg["payload"], dict):
-                raise ValueError
-        except (ValueError, KeyError, TypeError, UnicodeDecodeError, RecursionError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
+            return None
+        if not isinstance(msg, dict):
+            return None
+        # Pacotes de outra sessão ou endereçados a outro peer são descartados.
+        if msg.get("epoch") != self.config.epoch or msg.get("destination") != self.peer_id:
+            return None
+        sender = msg.get("sender")
+        if not isinstance(sender, str) or sender not in self.addresses:
+            return None
+        seq = msg.get("seq")
+        if type(seq) is not int or seq < 0:
+            return None
+        if msg.get("kind") == "ACK":
+            return msg
+        if msg.get("kind") == "DATA" and isinstance(msg.get("payload"), dict):
+            return msg
+        return None
+
+    def _receive(self, raw):
+        msg = self._parse(raw)
+        if msg is None:
             self.stats["invalid"] += 1
             return
-        ack = {"kind": "ACK", "epoch": self.config.epoch, "sender": self.peer_id,
+        sender, seq = msg["sender"], msg["seq"]
+        if msg["kind"] == "ACK":
+            self.pending.pop((sender, seq), None)
+            self.stats["acks_received"] += 1
+            return
+        ack ={"kind": "ACK", "epoch": self.config.epoch, "sender": self.peer_id,
                "destination": sender, "seq": seq}
         try:
             self.socket.sendto(json.dumps(ack).encode(), self.addresses[sender])

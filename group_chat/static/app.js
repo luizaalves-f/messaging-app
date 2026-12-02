@@ -10,7 +10,6 @@ let busy = false;
 let editing = null;
 const contexts = new Map();
 const signatures = new Map();
-const retries = new Map();
 
 async function api(path, data) {
   const controller = new AbortController();
@@ -143,18 +142,19 @@ function renderInspector() {
       <h3>Log de execução</h3><ol class="event-log">${state.events.map(event => `<li class="${event.accepted ? "" : "rejected"}">
         ${event.global_seq ? `global #${event.global_seq}` : `local #${event.position}`} · ${escapeHTML(event.command.author)} · ${escapeHTML(event.command.kind)}<br>
         ${escapeHTML(event.command.text || event.command.message_id)}<br><span class="subtle">${escapeHTML(event.id.slice(0, 22))} · ${event.accepted ? "aceita" : escapeHTML(event.reason)}</span></li>`).join("")}</ol>
-      ${state.causal_violations.length ? `<h3>Dependências ausentes na entrega</h3><pre>${escapeHTML(JSON.stringify(state.causal_violations, null, 2))}</pre>` : ""}</section>`;
+      ${state.causal_violations.length ? `<h3>Dependências ausentes na entrega</h3><pre>${escapeHTML(JSON.stringify(state.causal_violations, null, 2))}</pre>` : ""}
+      ${state.rejected.length ? `<h3>Comandos de rede rejeitados</h3><pre>${escapeHTML(state.rejected.join("\n"))}</pre>` : ""}</section>`;
   }).join("");
 }
 
 function render() {
   if (epoch !== snapshot.config.epoch) {
     epoch = snapshot.config.epoch;
-    contexts.clear(); signatures.clear(); retries.clear();
+    contexts.clear(); signatures.clear();
     $("#edit-dialog").close(); editing = null;
     createCards();
     $("#mode").value = snapshot.config.mode;
-    // Preserve arbitrary CLI loss settings, not just the presets.
+    // Preserva perdas personalizadas vindas da linha de comando, não só as predefinidas.
     const loss = String(snapshot.config.loss);
     if (![...$("#loss").options].some(option => option.value === loss)) {
       $("#loss").add(new Option(`${Math.round(snapshot.config.loss * 100)}% · personalizada`, loss));
@@ -179,21 +179,12 @@ async function action(work) {
   if (busy || snapshot?.demo.running) return;
   busy = true; controls(); showError("");
   try { await work(); await refresh(); }
-  catch (error) { showError(error.name === "AbortError" ? "Pedido sem resposta. Tente novamente; o mesmo comando será reutilizado quando possível." : error.message); }
+  catch (error) { showError(error.name === "AbortError" ? "Pedido sem resposta. Confira a conversa antes de tentar novamente." : error.message); }
   finally { busy = false; controls(); }
 }
 
-async function submit(peerId, command) {
-  const fingerprint = JSON.stringify(command);
-  const key = peerId + ":" + fingerprint;
-  // getRandomValues also works on HTTP LAN origins, unlike randomUUID.
-  const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))]
-    .map(byte => byte.toString(16).padStart(2, "0")).join("");
-  const id = retries.get(key) || `${peerId}:${randomId()}`;
-  retries.set(key, id);
-  const result = await api(`/api/peers/${encodeURIComponent(peerId)}/command`, { ...command, id });
-  retries.delete(key);
-  return result;
+function submit(peerId, command) {
+  return api(`/api/peers/${encodeURIComponent(peerId)}/command`, command);
 }
 
 $("#reset").addEventListener("click", () => action(async () => {
@@ -202,7 +193,8 @@ $("#reset").addEventListener("click", () => action(async () => {
 $("#mode").addEventListener("change", controls);
 $("#loss").addEventListener("change", () => action(async () => {
   try { await api("/api/network", { loss: Number($("#loss").value) }); }
-  catch (error) { $("#loss").value = String(snapshot.config.loss); throw error; }
+  // Depois de uma falha, mostra a perda que o painel realmente registrou.
+  catch (error) { await refresh(); $("#loss").value = String(snapshot.config.loss); throw error; }
 }));
 for (const scenario of ["concurrent", "causal"]) {
   $("#" + scenario).addEventListener("click", () => action(() => api("/api/demo", { scenario })));
@@ -218,7 +210,7 @@ $("#replicas").addEventListener("submit", event => {
   action(async () => {
     await submit(peer, { kind: "send", text: input.value, reply_to: contexts.get(peer) || null });
     input.value = ""; contexts.delete(peer); $(".compose-context", form).hidden = true;
-    // Focus is restored after controls are re-enabled.
+    // O foco volta depois que os controles são reativados.
     setTimeout(() => input.focus(), 0);
   });
 });
