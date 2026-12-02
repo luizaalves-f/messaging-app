@@ -12,7 +12,7 @@ Cada réplica aplica os comandos na ordem em que os recebe, então uma ordem dif
 
 ## Executar
 
-Python **3.10 ou superior** e um navegador moderno. Esta parte usa somente a biblioteca padrão: não precisa de `pip install`, Node, serviço externo nem IP público.
+Python **3.10 ou superior** e um navegador moderno. Esta parte usa somente a biblioteca padrão: não precisa de `pip install`, Node, serviço externo nem IP público. Os comandos deste documento usam `python3`; no Windows, use `python`.
 
 Na raiz do repositório:
 
