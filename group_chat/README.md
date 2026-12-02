@@ -217,7 +217,7 @@ Na raiz:
 python3 -m unittest discover -s group_chat/tests -v
 ```
 
-Os testes verificam regras de autoria e exclusão, replay determinístico, supressão de duplicatas, proteção das referências de resposta, buffer FIFO diante de inversões, isolamento entre sessões e convergência sob perda de DATA/ACK. A integração do painel inicia processos reais e executa os dois cenários em FIFO e ordem total, incluindo perda de pacotes. Não depende de serviços externos.
+Os testes verificam regras de autoria e exclusão, replay determinístico, supressão de duplicatas, proteção das referências de resposta, buffer FIFO diante de inversões, isolamento entre sessões e convergência sob perda de DATA/ACK. A integração do painel inicia processos reais e executa os dois cenários em FIFO e ordem total, incluindo perda de pacotes. Também verificam que um comando de rede rejeitado fica registrado sem bloquear o peer, que o painel continua respondendo enquanto uma nova sessão ou um cenário está em andamento e que a perda é aplicada aos peers disponíveis mesmo quando um deles está fora do ar. Não depende de serviços externos.
 
 ## Limites do trabalho
 
