@@ -71,7 +71,7 @@ Em FIFO, a mensagem de Ana e a de Bruno pertencem a fluxos diferentes. Preservar
 2. Acompanhe as retransmissões e ACKs no inspetor. O protocolo também confirma novamente DATA duplicados, recuperando ACKs perdidos.
 3. Espere as réplicas ficarem ociosas. Os hashes e a sequência completa de comandos devem coincidir, sem mensagens duplicadas.
 
-Os atrasos artificiais valem para cada novo DATA na rota configurada; retransmissões só começam após sua primeira liberação. Eles não são uma pausa na interface. Ao concluir um cenário com sucesso, os atrasos são removidos; a perda continua ativa. Com perda aleatória, o tempo de conclusão varia e a ordem relativa dos pedidos concorrentes pode mudar; o modo total continua exigindo acordo, sem prometer que um determinado autor será sempre o primeiro. Para reproduzir exatamente as divergências FIFO dos roteiros, use 0% de perda.
+Os atrasos artificiais valem para cada novo DATA na rota configurada; retransmissões só começam após sua primeira liberação. Eles não são uma pausa na interface. Ao fim de cada cenário, mesmo que ele seja interrompido, os atrasos são removidos; a perda continua ativa. Com perda aleatória, o tempo de conclusão varia e a ordem relativa dos pedidos concorrentes pode mudar; o modo total continua exigindo acordo, sem prometer que um determinado autor será sempre o primeiro. Para reproduzir exatamente as divergências FIFO dos roteiros, use 0% de perda.
 
 ## Melhorias em relação à parte 1
 
