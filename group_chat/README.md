@@ -42,7 +42,7 @@ Portas padrão: painel HTTP `8080`, peers UDP `9100–9102`, peers HTTP `9200–
 - O seletor de perda se aplica imediatamente aos peers. Ele afeta a recepção de DATA e ACK, inclusive tráfego para o próprio peer.
 - Para trocar o protocolo, selecione a garantia e clique em **Nova sessão**. Essa ação limpa o histórico, reinicia os processos e muda o identificador da sessão. Mudar somente o seletor não troca o protocolo em execução; o modo ativo aparece junto à sessão.
 - Os cenários guiados também iniciam uma sessão vazia, usando **o modo ativo** e a perda configurada. Durante o cenário, o painel bloqueia envios manuais.
-- **Inspetor** mostra retransmissões, duplicatas, ACKs pendentes, buffers, posições de execução e decisões aceitas/rejeitadas.
+- **Inspetor** mostra retransmissões, duplicatas, ACKs pendentes, buffers, posições de execução e decisões aceitas/rejeitadas. Comandos recebidos pela rede que a réplica rejeitou, como um envelope incompatível com o modo, aparecem em **Comandos de rede rejeitados**, sem bloquear o peer.
 - **Exportar evidências** baixa o estado, os logs e as métricas das réplicas em JSON. Para um registro final, espere o sistema sair de “Mensagens em trânsito”.
 
 ## Roteiro da apresentação
