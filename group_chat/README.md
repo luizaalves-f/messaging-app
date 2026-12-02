@@ -114,7 +114,7 @@ O painel apenas encaminha pedidos, consulta estados e conduz os cenários. **Nã
 | `transport.py` | UDP, ACK, retransmissão, FIFO, perda e atraso simulados |
 | `model.py` | Conversa determinística, respostas, edição, exclusão, decisões e hash |
 | `node.py` | Integração da aplicação com FIFO ou sequenciador |
-| `http_api.py` | Fronteira HTTP/JSON dos peers |
+| `http_api.py` | Servidor HTTP/JSON dos peers e base HTTP compartilhada com o painel |
 | `dashboard.py` | Processos, comparação de réplicas, exportação e cenários |
 | `config.py` | Grupo fixo, endereços, portas e sessão |
 | `static/` | Interface sem dependências ou CDN |
