@@ -187,7 +187,7 @@ Se o endereço anunciado não estiver disponível para bind local, por exemplo a
 
 ## API de controle
 
-Exemplo de envio diretamente a Ana:
+Exemplo de envio diretamente a Ana. O comando usa a sintaxe de terminal do Linux e do macOS; no Windows, rode-o no Git Bash, porque o `cmd` e o PowerShell tratam as aspas simples de outra forma.
 
 ```bash
 curl -X POST http://127.0.0.1:9200/command \
