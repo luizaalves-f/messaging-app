@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="560" viewBox="0 0 880 560" role="img" aria-labelledby="title desc">
+  <title id="title">Diagrama de sequência — ordem total por sequenciador</title>
+  <desc id="desc">Bruno propõe, Ana atribui global_seq e todos aplicam ORDER na réplica SQLite.</desc>
+  <rect width="880" height="560" fill="#f7f8f4"/>
+  <text x="40" y="40" font-family="Georgia, serif" font-size="20" fill="#1c2a22">Ordenação total (Cap. 5) · algoritmo do sequenciador</text>
+  <text x="40" y="62" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#4a5a50">Todas as réplicas aplicam os writes na mesma ordem global_seq = 1, 2, 3, …</text>
+
+  <!-- Lifelines -->
+  <text x="140" y="110" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1c2a22">Bruno</text>
+  <text x="140" y="126" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#4a5a50">autor</text>
+  <text x="340" y="110" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f6b4a">Ana</text>
+  <text x="340" y="126" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#1f6b4a">sequenciador</text>
+  <text x="540" y="110" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1c2a22">Carla</text>
+  <text x="540" y="126" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#4a5a50">réplica</text>
+  <text x="740" y="110" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1c2a22">SQLite×3</text>
+  <text x="740" y="126" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#4a5a50">bases locais</text>
+
+  <line x1="140" y1="140" x2="140" y2="520" stroke="#9aa89c" stroke-dasharray="4 4"/>
+  <line x1="340" y1="140" x2="340" y2="520" stroke="#1f6b4a" stroke-dasharray="4 4"/>
+  <line x1="540" y1="140" x2="540" y2="520" stroke="#9aa89c" stroke-dasharray="4 4"/>
+  <line x1="740" y1="140" x2="740" y2="520" stroke="#9aa89c" stroke-dasharray="4 4"/>
+
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f3a33"/>
+    </marker>
+  </defs>
+
+  <!-- 1 PROPOSE -->
+  <line x1="140" y1="170" x2="340" y2="170" stroke="#2f3a33" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="240" y="162" text-anchor="middle" font-family="Menlo, monospace" font-size="11" fill="#1c2a22">1. PROPOSE(command)</text>
+  <text x="240" y="188" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#4a5a50">unicast confiável ao sequenciador</text>
+
+  <!-- 2 assign -->
+  <rect x="290" y="210" width="100" height="36" rx="4" fill="#e8f5ee" stroke="#1f6b4a"/>
+  <text x="340" y="232" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#1f6b4a">global_seq←n</text>
+
+  <!-- 3 ORDER multicast -->
+  <line x1="340" y1="280" x2="140" y2="280" stroke="#1f6b4a" stroke-width="1.6" marker-end="url(#a)"/>
+  <line x1="340" y1="300" x2="540" y2="300" stroke="#1f6b4a" stroke-width="1.6" marker-end="url(#a)"/>
+  <line x1="340" y1="320" x2="340" y2="340" stroke="#1f6b4a" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="450" y="292" text-anchor="middle" font-family="Menlo, monospace" font-size="11" fill="#1f6b4a">2. ORDER(n, command)</text>
+  <text x="450" y="348" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#4a5a50">multicast confiável a todo o grupo (inclui Ana)</text>
+
+  <!-- 4 apply -->
+  <rect x="100" y="380" width="80" height="28" rx="4" fill="#fff" stroke="#2f3a33"/>
+  <text x="140" y="398" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#1c2a22">apply n</text>
+  <rect x="300" y="380" width="80" height="28" rx="4" fill="#fff" stroke="#2f3a33"/>
+  <text x="340" y="398" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#1c2a22">apply n</text>
+  <rect x="500" y="380" width="80" height="28" rx="4" fill="#fff" stroke="#2f3a33"/>
+  <text x="540" y="398" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#1c2a22">apply n</text>
+
+  <line x1="140" y1="420" x2="740" y2="460" stroke="#2f3a33" stroke-width="1.2" stroke-dasharray="3 3" marker-end="url(#a)"/>
+  <line x1="340" y1="420" x2="740" y2="460" stroke="#2f3a33" stroke-width="1.2" stroke-dasharray="3 3" marker-end="url(#a)"/>
+  <line x1="540" y1="420" x2="740" y2="460" stroke="#2f3a33" stroke-width="1.2" stroke-dasharray="3 3" marker-end="url(#a)"/>
+  <text x="620" y="440" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#1c2a22">3. INSERT no SQLite local</text>
+
+  <rect x="60" y="490" width="760" height="42" rx="6" fill="#1c2a22"/>
+  <text x="440" y="516" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#c8e6d4">Garantia: se todos aplicam o mesmo prefixo 1..n, as três bases têm o mesmo digest SHA-256</text>
+</svg>

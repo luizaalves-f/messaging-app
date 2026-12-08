@@ -1,6 +1,9 @@
 # Parte 2 — Mesma Conversa
 
-Chat de grupo replicado para demonstrar que **receber todas as mensagens em FIFO não implica ver a mesma conversa**. Cada participante é um processo Python independente, mantém sua própria réplica em memória e troca comandos de aplicação com os outros processos por UDP.
+> **Parte 3:** ordenação total aplicada a **réplicas SQLite**, com experimentos e discussão
+> de consistência em **[PARTE3.md](PARTE3.md)**.
+
+Chat de grupo replicado para demonstrar que **receber todas as mensagens em FIFO não implica ver a mesma conversa**. Cada participante é um processo Python independente, mantém sua própria réplica (memória + SQLite) e troca comandos de aplicação com os outros processos por UDP.
 
 ![Conversa replicada com ordem total, resposta, edição e inspetor da rede](docs/conversa-total.png)
 
@@ -113,12 +116,15 @@ O painel apenas encaminha pedidos, consulta estados e conduz os cenários. **Nã
 | --- | --- |
 | `transport.py` | UDP, ACK, retransmissão, FIFO, perda e atraso simulados |
 | `model.py` | Conversa determinística, respostas, edição, exclusão, decisões e hash |
-| `node.py` | Integração da aplicação com FIFO ou sequenciador |
+| `store.py` | Réplica SQLite por peer (Parte 3) |
+| `node.py` | Integração da aplicação com FIFO ou sequenciador + persistência |
+| `experiment.py` | Experimentos de consistência entre bases (Parte 3) |
 | `http_api.py` | Servidor HTTP/JSON dos peers e base HTTP compartilhada com o painel |
 | `dashboard.py` | Processos, comparação de réplicas, exportação e cenários |
 | `config.py` | Grupo fixo, endereços, portas e sessão |
 | `static/` | Interface sem dependências ou CDN |
 | `tests/` | Regras de negócio e integrações com sockets e processos reais |
+| `PARTE3.md` | Documentação da coordenação por ordem total e evidências |
 
 ### Multicast confiável e FIFO
 
@@ -126,7 +132,7 @@ O painel apenas encaminha pedidos, consulta estados e conduz os cenários. **Nã
 
 O fluxo FIFO é identificado por **sessão + remetente + destino**. Cada destinatário tem sua própria sequência, permitindo combinar propostas unicast com comandos multicast sem criar lacunas nas sequências dos outros destinos. DATA transporta `epoch`, `sender`, `destination`, `seq` e `payload`; ACK identifica a mesma sequência no fluxo de volta. Pacotes de outra sessão são descartados.
 
-O receptor confirma inclusive duplicatas. Mensagens adiantadas são confirmadas ao entrar no buffer, mas só chegam à aplicação depois das anteriores. ACK significa **recebimento em memória**, não execução da aplicação nem persistência em disco.
+O receptor confirma inclusive duplicatas. Mensagens adiantadas são confirmadas ao entrar no buffer, mas só chegam à aplicação depois das anteriores. ACK significa **recebimento no transporte**, não execução da aplicação. A persistência em SQLite ocorre depois, quando o comando é aplicado pelo modelo (Parte 3).
 
 As diferenças em relação à implementação da parte 1 estão em [Melhorias em relação à parte 1](#melhorias-em-relação-à-parte-1). Em vez da barreira de handshake do experimento finito, o lançador espera a saúde dos peers antes de expor a sessão; envios para peers ainda indisponíveis continuam pendentes e são retransmitidos.
 
@@ -147,7 +153,7 @@ Todos aplicam a mesma sequência determinística
 
 Pedidos, inclusive os enviados pelo próprio sequenciador, percorrem o transporte. O sequenciador atribui uma posição por ID de comando; uma proposta retransmitida pelo transporte não recebe uma segunda posição. O peer de origem gera o ID de cada comando, prefixado pelo autor.
 
-Os comandos ORDER saem de um único remetente e aproveitam seu fluxo FIFO em cada destino. A aplicação também verifica a continuidade da sequência global. Os estados podem diferir **temporariamente** por atraso de entrega, mas após processar o mesmo prefixo os resultados são iguais. O sequenciador não decide por horário de parede e não há consenso ou eleição de líder.
+Os comandos ORDER saem de um único remetente e aproveitam seu fluxo FIFO em cada destino. A aplicação também verifica a continuidade da sequência global. Os estados podem diferir **temporariamente** por atraso de entrega, mas após processar o mesmo prefixo os resultados são iguais — inclusive nas réplicas SQLite. O sequenciador não decide por horário de parede e não há consenso ou eleição de líder. A análise experimental dessa garantia está em [PARTE3.md](PARTE3.md).
 
 ### Estado, decisões e evidências
 
@@ -222,10 +228,10 @@ Os testes verificam regras de autoria e exclusão, replay determinístico, supre
 ## Limites do trabalho
 
 - Grupo fixo de 2 a 10 peers; o lançador local inicia os três participantes da demonstração.
-- Estado e ACKs em memória. Reinício de processo durante a sessão não tem recuperação; inicie outra sessão para todo o grupo.
+- ACKs e buffers de transporte ficam em memória. A conversa também é persistida em SQLite por peer (Parte 3); reinício no meio da sessão não faz *catch-up* automático — inicie outra sessão (novo `epoch`) para todo o grupo.
 - Sem detecção de falhas, eleição, quorum ou consenso. Queda do sequenciador impede novos comandos no modo total; não há failover. Peer indisponível deixa seus ACKs pendentes.
 - Retransmissão oferece recuperação enquanto os processos continuam vivos e a rede eventualmente entrega pacotes; não promete progresso sob perda permanente ou partição.
-- Conversa única, sem login, arquivos, criptografia ou histórico persistente. O painel de comparação é observação, não coordenação.
-- Buffers, logs e fila de retransmissão ficam em memória e não têm controle de fluxo para cargas de produção.
+- Conversa única, sem login, arquivos ou criptografia. O painel de comparação é observação, não coordenação.
+- Buffers, logs e fila de retransmissão não têm controle de fluxo para cargas de produção.
 
-Esses limites mantêm o foco na aplicação de multicast confiável e na diferença entre ordem FIFO e ordem total.
+Esses limites mantêm o foco na aplicação de multicast confiável, na diferença entre ordem FIFO e ordem total, e na consistência das réplicas de BD sob ordenação total (ver [PARTE3.md](PARTE3.md)).

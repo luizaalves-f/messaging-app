@@ -58,3 +58,30 @@ No Windows, use `python` no lugar de `python3`. Abra **http://127.0.0.1:8080**. 
 Veja [a documentação da parte 2](group_chat/README.md) para os cenários de apresentação,
 arquitetura, garantias, limites, testes e execução em máquinas distintas.
 As implementações da parte 1 acima permanecem preservadas.
+
+## Parte 3 — Ordenação total e consistência das réplicas de BD
+
+Partindo da Parte 2, a coordenação por **ordenação total de mensagens** (algoritmo do
+sequenciador, Cap. 5) passa a alimentar **réplicas SQLite** em cada peer. O objetivo é
+verificar, com experimentos reproduzíveis, se essa ordenação garante a mesma base de dados
+em Ana, Bruno e Carla.
+
+![Arquitetura Parte 3: peers com SQLite e sequenciador](group_chat/docs/arquitetura-parte3.svg)
+
+```bash
+# Demonstração (já persiste cada comando na réplica local)
+python3 -m group_chat
+
+# Experimentos FIFO vs ordem total (gera CSV/JSON/Markdown)
+python3 -m group_chat experiment --trials 5
+```
+
+Evidência obtida (5 trials por cenário): em **FIFO**, as bases divergiram em **0/5** de
+consistência nos três cenários; em **ordem total**, **5/5** — inclusive sob ~35% de perda
+de pacotes.
+
+![Eficácia: FIFO 0% vs ordem total 100% de trials consistentes](group_chat/docs/consistencia-experimentos.svg)
+
+Documentação completa (mecanismo, diagramas, garantias de consistência e tabelas dos
+experimentos): **[group_chat/PARTE3.md](group_chat/PARTE3.md)**.
+Resultados brutos em [group_chat/docs/experiments/](group_chat/docs/experiments/).
