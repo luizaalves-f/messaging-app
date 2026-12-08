@@ -5,6 +5,7 @@ import signal
 import sys
 import threading
 import uuid
+from pathlib import Path
 
 from .config import Config, Member
 from .dashboard import Runtime, dashboard_server
@@ -25,7 +26,8 @@ def serve(server):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Mesma Conversa — chat distribuído sobre UDP")
+    parser = argparse.ArgumentParser(
+        description="Mesma Conversa — chat distribuído com ordem total e réplicas SQLite")
     sub = parser.add_subparsers(dest="action")
     run = sub.add_parser("run", help="Inicia 3 processos de peers e o painel local")
     run.add_argument("--mode", choices=("fifo", "total"), default="total")
@@ -38,16 +40,28 @@ def main():
     peer.add_argument("--config", required=True)
     peer.add_argument("--id", required=True)
     peer.add_argument("--bind", help="Endereço local de escuta UDP e HTTP, ex.: 0.0.0.0")
+    peer.add_argument("--data-dir", help="Diretório da réplica SQLite deste peer")
     dashboard = sub.add_parser("dashboard", help="Painel para peers iniciados separadamente")
     dashboard.add_argument("--config", required=True)
     dashboard.add_argument("--host", default="127.0.0.1")
     dashboard.add_argument("--port", type=int, default=8080)
+    experiment = sub.add_parser(
+        "experiment", help="Parte 3: experimentos de consistência entre réplicas de BD")
+    experiment.add_argument("--output", default="group_chat/docs/experiments",
+                            help="Diretório para JSON/CSV/Markdown dos resultados")
+    experiment.add_argument("--trials", type=int, default=5,
+                            help="Repetições por cenário (padrão: 5)")
     args = parser.parse_args(sys.argv[1:] or ["run"])
     node = runtime = None
     try:
+        if args.action == "experiment":
+            from .experiment import run_experiments
+            summary = run_experiments(Path(args.output), trials=args.trials)
+            print(summary)
+            return
         if args.action == "peer":
             config = Config.load(args.config)
-            node = ChatNode(config, args.id, args.bind)
+            node = ChatNode(config, args.id, args.bind, data_dir=args.data_dir)
             server = peer_server(node, args.bind)
         else:
             if args.action == "run":

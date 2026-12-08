@@ -32,9 +32,21 @@ def compare_replicas(states):
         return {"status": "syncing", "label": "Aguardando entrega em todas as réplicas"}
     if not available[0]["events"]:
         return {"status": "empty", "label": "Pronto para conversar"}
-    if len({s["digest"] for s in available}) == 1:
-        return {"status": "synchronized", "label": "Mesma conversa em todas as réplicas"}
-    return {"status": "diverged", "label": "Mesmas operações, conversas diferentes"}
+    memory_ok = len({s["digest"] for s in available}) == 1
+    db_digests = {s.get("database", {}).get("digest") for s in available}
+    db_ok = None not in db_digests and len(db_digests) == 1
+    memory_db_aligned = all(
+        s["digest"] == s.get("database", {}).get("digest") for s in available)
+    if memory_ok and db_ok and memory_db_aligned:
+        return {"status": "synchronized",
+                "label": "Mesma conversa e mesma base em todas as réplicas",
+                "memory_consistent": True, "database_consistent": True}
+    if memory_ok and not db_ok:
+        return {"status": "diverged",
+                "label": "Memória igual, bases SQLite divergentes",
+                "memory_consistent": True, "database_consistent": False}
+    return {"status": "diverged", "label": "Mesmas operações, conversas diferentes",
+            "memory_consistent": memory_ok, "database_consistent": db_ok}
 
 
 class Runtime:
@@ -58,9 +70,12 @@ class Runtime:
             try:
                 for member in self.config.members:
                     log = (Path(self.temp.name) / f"peer-{member.id}.log").open("w+")
+                    peer_data = Path(self.temp.name) / "replicas" / member.id
+                    peer_data.mkdir(parents=True, exist_ok=True)
                     process = subprocess.Popen(
                         [sys.executable, "-m", "group_chat", "peer", "--config", str(path),
-                         "--id", member.id], cwd=ROOT, stdout=log, stderr=log)
+                         "--id", member.id, "--data-dir", str(peer_data)],
+                        cwd=ROOT, stdout=log, stderr=log)
                     self.processes.append((process, log, member.id))
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
