@@ -95,10 +95,11 @@ class Conversation:
                 message.update(text=command["text"], edited=True)
             else:
                 message.update(text="", deleted=True)
+        position = len(self.events) + 1
         result = {"id": command_id, "accepted": accepted, "reason": reason,
-                  "global_seq": global_seq}
+                  "global_seq": global_seq, "position": position}
         self.results[command_id] = result
-        self.events.append({"position": len(self.events) + 1, "command": copy.deepcopy(command),
+        self.events.append({"position": position, "command": copy.deepcopy(command),
                             **result})
         return result
 

@@ -2,16 +2,19 @@
 
 import copy
 import queue
+import tempfile
 import threading
 import uuid
+from pathlib import Path
 
 from .config import Config
 from .model import Conversation, validate_command
+from .store import ReplicaStore
 from .transport import ReliableFifoTransport
 
 
 class ChatNode:
-    def __init__(self, config: Config, peer_id: str, bind_host=None):
+    def __init__(self, config: Config, peer_id: str, bind_host=None, data_dir=None):
         self.config = config
         self.peer_id = peer_id
         self.member = config.member(peer_id)
@@ -23,6 +26,12 @@ class ChatNode:
         self.expected_global = 1
         self.closed = threading.Event()
         self.rejected = []
+        self._temp_dir = None
+        if data_dir is None:
+            self._temp_dir = tempfile.TemporaryDirectory(prefix=f"replica-{peer_id}-")
+            data_dir = self._temp_dir.name
+        self.data_dir = Path(data_dir)
+        self.store = ReplicaStore(self.data_dir, peer_id, config.epoch)
         self.transport = ReliableFifoTransport(config, peer_id, bind_host)
         self.thread = threading.Thread(target=self._consume, name=f"application-{peer_id}",
                                        daemon=True)
@@ -65,12 +74,13 @@ class ChatNode:
     def snapshot(self):
         with self.lock:
             conversation = self.conversation.snapshot()
+            database = self.store.snapshot()
             pending = [copy.deepcopy(c) for i, c in self.submitted.items()
                        if i not in self.conversation.results]
             network = self.transport.snapshot()
             return {"id": self.peer_id, "name": self.member.name, "epoch": self.config.epoch,
                     "mode": self.config.mode, "sequencer": self.config.sequencer,
-                    **conversation, "pending": pending, "network": network,
+                    **conversation, "database": database, "pending": pending, "network": network,
                     "error": network["error"], "rejected": list(self.rejected),
                     "idle": not pending and not network["pending_acks"]
                     and not network["buffered"] and not network["queued_deliveries"]}
@@ -79,6 +89,9 @@ class ChatNode:
         self.closed.set()
         self.thread.join(timeout=2)
         self.transport.close()
+        self.store.close()
+        if self._temp_dir is not None:
+            self._temp_dir.cleanup()
 
     def _consume(self):
         while not self.closed.is_set():
@@ -97,6 +110,23 @@ class ChatNode:
             finally:
                 self.transport.deliveries.task_done()
 
+    def _apply_and_persist(self, command, global_seq=None):
+        before_events = len(self.conversation.events)
+        before_violations = len(self.conversation.causal_violations)
+        result = self.conversation.apply(command, global_seq)
+        if len(self.conversation.events) == before_events:
+            return result  # duplicata: já estava em memória e no SQLite
+        message = None
+        if command["kind"] == "send":
+            message = self.conversation.messages.get(command["id"])
+        elif command["kind"] in {"edit", "delete"}:
+            message = self.conversation.messages.get(command["message_id"])
+        violation = None
+        if len(self.conversation.causal_violations) > before_violations:
+            violation = self.conversation.causal_violations[-1]
+        self.store.persist_apply(command, result, message=message, violation=violation)
+        return result
+
     def _deliver(self, sender, envelope):
         kind = envelope.get("type")
         command = envelope.get("command")
@@ -104,7 +134,7 @@ class ChatNode:
         if self.config.mode == "fifo":
             if kind != "FIFO" or command["author"] != sender:
                 raise ValueError("Origem do comando FIFO inválida.")
-            self.conversation.apply(command)
+            self._apply_and_persist(command)
         elif kind == "PROPOSE" and self.peer_id == self.config.sequencer:
             if command["author"] != sender or not command["id"].startswith(sender + ":"):
                 raise ValueError("Autor da proposta inválido.")
@@ -121,7 +151,7 @@ class ChatNode:
             seq = envelope.get("global_seq")
             if type(seq) is not int or seq != self.expected_global:
                 raise ValueError("Sequência global descontínua.")
-            self.conversation.apply(command, seq)
+            self._apply_and_persist(command, seq)
             self.expected_global += 1
         else:
             raise ValueError("Envelope incompatível com o modo ou sequenciador.")
