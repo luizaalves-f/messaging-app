@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="520" viewBox="0 0 920 520" role="img" aria-labelledby="title desc">
+  <title id="title">Arquitetura Parte 3 — réplicas de BD com ordem total</title>
+  <desc id="desc">Painel HTTP, três peers com SQLite e sequenciador Ana distribuindo ORDER via UDP confiável.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f3a33"/>
+    </marker>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f4f7f2"/>
+      <stop offset="100%" stop-color="#e4ece0"/>
+    </linearGradient>
+  </defs>
+  <rect width="920" height="520" fill="url(#bg)"/>
+  <text x="40" y="42" font-family="Georgia, serif" font-size="22" fill="#1c2a22">Parte 3 · Coordenação por ordenação total</text>
+  <text x="40" y="68" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#4a5a50">Cada peer aplica a mesma sequência de writes na própria réplica SQLite</text>
+
+  <rect x="300" y="90" width="320" height="56" rx="8" fill="#fff" stroke="#2f3a33" stroke-width="1.5"/>
+  <text x="460" y="116" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1c2a22">Painel (observação)</text>
+  <text x="460" y="134" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#4a5a50">compara digests · não ordena</text>
+
+  <line x1="360" y1="146" x2="180" y2="190" stroke="#2f3a33" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="460" y1="146" x2="460" y2="190" stroke="#2f3a33" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="560" y1="146" x2="740" y2="190" stroke="#2f3a33" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <text x="460" y="175" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#4a5a50">HTTP /state · /command</text>
+
+  <!-- Peer Ana -->
+  <rect x="40" y="200" width="240" height="200" rx="10" fill="#fff" stroke="#1f6b4a" stroke-width="2"/>
+  <rect x="40" y="200" width="240" height="36" rx="10" fill="#1f6b4a"/>
+  <rect x="40" y="220" width="240" height="16" fill="#1f6b4a"/>
+  <text x="160" y="224" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff">Peer Ana · SEQUENCIADOR</text>
+  <text x="56" y="260" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1c2a22">ChatNode + modelo</text>
+  <text x="56" y="280" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1c2a22">Transport UDP (FIFO)</text>
+  <rect x="56" y="300" width="208" height="72" rx="6" fill="#e8f5ee" stroke="#1f6b4a"/>
+  <text x="160" y="328" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#1f6b4a">Réplica SQLite</text>
+  <text x="160" y="348" text-anchor="middle" font-family="Menlo, monospace" font-size="10" fill="#2f3a33">ana.sqlite3</text>
+  <text x="160" y="362" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#4a5a50">messages · events · log</text>
+
+  <!-- Peer Bruno -->
+  <rect x="340" y="200" width="240" height="200" rx="10" fill="#fff" stroke="#2f3a33" stroke-width="1.5"/>
+  <rect x="340" y="200" width="240" height="36" rx="10" fill="#2f3a33"/>
+  <rect x="340" y="220" width="240" height="16" fill="#2f3a33"/>
+  <text x="460" y="224" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff">Peer Bruno</text>
+  <text x="356" y="260" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1c2a22">ChatNode + modelo</text>
+  <text x="356" y="280" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1c2a22">Transport UDP (FIFO)</text>
+  <rect x="356" y="300" width="208" height="72" rx="6" fill="#eef1ec" stroke="#2f3a33"/>
+  <text x="460" y="328" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#2f3a33">Réplica SQLite</text>
+  <text x="460" y="348" text-anchor="middle" font-family="Menlo, monospace" font-size="10" fill="#2f3a33">bruno.sqlite3</text>
+  <text x="460" y="362" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#4a5a50">mesmo schema</text>
+
+  <!-- Peer Carla -->
+  <rect x="640" y="200" width="240" height="200" rx="10" fill="#fff" stroke="#2f3a33" stroke-width="1.5"/>
+  <rect x="640" y="200" width="240" height="36" rx="10" fill="#2f3a33"/>
+  <rect x="640" y="220" width="240" height="16" fill="#2f3a33"/>
+  <text x="760" y="224" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#fff">Peer Carla</text>
+  <text x="656" y="260" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1c2a22">ChatNode + modelo</text>
+  <text x="656" y="280" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1c2a22">Transport UDP (FIFO)</text>
+  <rect x="656" y="300" width="208" height="72" rx="6" fill="#eef1ec" stroke="#2f3a33"/>
+  <text x="760" y="328" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#2f3a33">Réplica SQLite</text>
+  <text x="760" y="348" text-anchor="middle" font-family="Menlo, monospace" font-size="10" fill="#2f3a33">carla.sqlite3</text>
+  <text x="760" y="362" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#4a5a50">mesmo schema</text>
+
+  <!-- UDP bus -->
+  <rect x="40" y="430" width="840" height="54" rx="8" fill="#1c2a22"/>
+  <text x="460" y="452" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#c8e6d4">Multicast confiável UDP · ACK + retransmissão + FIFO por fluxo</text>
+  <text x="460" y="472" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#9bb5a5">PROPOSE → sequenciador · ORDER(global_seq, command) → todas as réplicas</text>
+
+  <line x1="160" y1="400" x2="160" y2="430" stroke="#1c2a22" stroke-width="1.5"/>
+  <line x1="460" y1="400" x2="460" y2="430" stroke="#1c2a22" stroke-width="1.5"/>
+  <line x1="760" y1="400" x2="760" y2="430" stroke="#1c2a22" stroke-width="1.5"/>
+</svg>
