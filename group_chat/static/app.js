@@ -50,8 +50,8 @@ function controls() {
   }
   if (snapshot) {
     const note = snapshot.config.mode === "total"
-      ? `Ordem total: ${snapshot.config.members[0].name} sequencia os comandos. A confirmação ocorre após a entrega ordenada na réplica local.`
-      : "FIFO preserva a ordem de cada remetente. A ordem entre participantes e as relações de resposta podem divergir.";
+      ? `Ordem total: ${snapshot.config.members[0].name} sequencia os comandos. Cada peer persiste o mesmo efeito na réplica SQLite local.`
+      : "FIFO preserva a ordem de cada remetente. As réplicas SQLite podem divergir entre participantes.";
     $("#mode-note").textContent = note + (modePending
       ? " Seleção pendente: clique em Nova sessão para aplicar o outro modo e limpar o histórico." : "");
   }
@@ -120,8 +120,9 @@ function renderCard(state) {
     signatures.set(state.id, sign);
   }
   $(".message-count", card).textContent = `${state.messages.length} mensagens · ${state.events.length} operações`;
-  $(".replica-hash", card).textContent = `hash ${state.digest.slice(0, 8)}`;
-  $(".replica-hash", card).title = state.digest;
+  const dbDigest = state.database?.digest || state.digest;
+  $(".replica-hash", card).textContent = `bd ${dbDigest.slice(0, 8)}`;
+  $(".replica-hash", card).title = `memória ${state.digest}\nSQLite ${dbDigest}`;
   const warning = $(".context-warning", card);
   warning.hidden = !state.causal_violations.length && !state.error;
   warning.textContent = state.error || `${state.causal_violations.length} resposta(s) entregue(s) antes da mensagem original. O registro da violação permanece no inspetor.`;
@@ -132,13 +133,15 @@ function renderInspector() {
   $("#inspection").innerHTML = snapshot.states.map(state => {
     if (state.unavailable) return `<section><h3>${escapeHTML(state.name)}</h3><p class="error">Indisponível</p></section>`;
     const n = state.network;
+    const db = state.database || {};
     const metrics = [["Datagramas DATA enviados", n.sent || 0], ["Retransmissões", n.retransmitted || 0],
       ["Pacotes descartados", n.dropped || 0], ["Duplicatas suprimidas", n.duplicates || 0],
       ["Aguardando ACK", n.pending_acks], ["No buffer FIFO", n.buffered],
-      ["Esperando aplicação", n.queued_deliveries], ["Violações de contexto", state.causal_violations.length]];
+      ["Esperando aplicação", n.queued_deliveries], ["Violações de contexto", state.causal_violations.length],
+      ["Eventos no SQLite", db.counts?.events ?? "—"], ["Mensagens no SQLite", db.counts?.messages ?? "—"]];
     return `<section><h3>${escapeHTML(state.name)} <span class="mono">${escapeHTML(state.id)}</span></h3>
       <div class="metrics">${metrics.map(([name, value]) => `<span>${name}</span><strong>${value}</strong>`).join("")}</div>
-      <pre>Perda: ${Math.round(n.loss * 100)}%\nAtrasos de saída (ms): ${escapeHTML(JSON.stringify(n.delays))}\nPróximo esperado por remetente: ${escapeHTML(JSON.stringify(n.expected))}</pre>
+      <pre>Perda: ${Math.round(n.loss * 100)}%\nAtrasos de saída (ms): ${escapeHTML(JSON.stringify(n.delays))}\nPróximo esperado por remetente: ${escapeHTML(JSON.stringify(n.expected))}\nRéplica SQLite: ${escapeHTML(db.path || "—")}\nDigest BD: ${escapeHTML((db.digest || "").slice(0, 16) || "—")}</pre>
       <h3>Log de execução</h3><ol class="event-log">${state.events.map(event => `<li class="${event.accepted ? "" : "rejected"}">
         ${event.global_seq ? `global #${event.global_seq}` : `local #${event.position}`} · ${escapeHTML(event.command.author)} · ${escapeHTML(event.command.kind)}<br>
         ${escapeHTML(event.command.text || event.command.message_id)}<br><span class="subtle">${escapeHTML(event.id.slice(0, 22))} · ${event.accepted ? "aceita" : escapeHTML(event.reason)}</span></li>`).join("")}</ol>

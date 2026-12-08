@@ -18,9 +18,9 @@
   </header>
   <main>
     <section class="intro" aria-labelledby="title">
-      <div><p class="eyebrow">PARTE 02 / COMUNICAÇÃO EM GRUPO</p>
+      <div><p class="eyebrow">PARTES 02–03 / ORDEM TOTAL E RÉPLICAS DE BD</p>
       <h1>Uma conversa. Três perspectivas.</h1>
-      <p>Cada participante mantém sua própria réplica. Descubra o que muda quando a rede muda a ordem.</p></div>
+      <p>Cada participante mantém sua própria réplica SQLite. A ordenação total garante a mesma base em todos.</p></div>
       <a href="/api/export" class="button secondary" download>↓ Exportar evidências</a>
     </section>
 
@@ -51,7 +51,7 @@
       <summary><span>⌘ Inspetor da rede e das réplicas</span><span class="subtle">ACKs, buffers, sequência e decisões</span></summary>
       <div id="inspection" class="inspection"></div>
     </details>
-    <footer><span>Multicast confiável sobre UDP · ACK + retransmissão + FIFO</span><span>Grupo fixo · estado em memória · sem eleição de líder</span></footer>
+    <footer><span>Multicast confiável sobre UDP · ACK + retransmissão · ordem total</span><span>Réplicas SQLite · sequenciador fixo · sem eleição de líder</span></footer>
   </main>
 
   <dialog id="edit-dialog" aria-labelledby="edit-title">
